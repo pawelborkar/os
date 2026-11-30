@@ -8,6 +8,44 @@ import {
 	type Grade
 } from '$lib/srs/fsrs';
 
+export interface ReviewUndoEntry {
+	previousCard: SrsCardRecord;
+	revlogId?: number;
+	grade: Grade;
+	kind: 'review' | 'suspend';
+}
+
+function clonePlainCard(record: SrsCardRecord): SrsCardRecord {
+	return {
+		key: record.key,
+		page: record.page,
+		category: record.category,
+		title: record.title,
+		front: record.front,
+		back: record.back,
+		...(record.code !== undefined ? { code: record.code } : {}),
+		...(record.output !== undefined ? { output: record.output } : {}),
+		...(record.follow !== undefined ? { follow: record.follow } : {}),
+		...(record.ref !== undefined ? { ref: record.ref } : {}),
+		...(record.priority !== undefined ? { priority: record.priority } : {}),
+		card: {
+			due: record.card.due,
+			stability: record.card.stability,
+			difficulty: record.card.difficulty,
+			elapsed_days: record.card.elapsed_days,
+			scheduled_days: record.card.scheduled_days,
+			learning_steps: record.card.learning_steps,
+			reps: record.card.reps,
+			lapses: record.card.lapses,
+			state: record.card.state,
+			...(record.card.last_review !== undefined ? { last_review: record.card.last_review } : {})
+		},
+		suspended: Boolean(record.suspended),
+		createdAt: record.createdAt,
+		updatedAt: record.updatedAt
+	};
+}
+
 class StudyStore {
 	notesByKey = $state<Map<string, NoteRecord>>(new Map());
 	cardsByKey = $state<Map<string, SrsCardRecord>>(new Map());
@@ -164,23 +202,82 @@ class StudyStore {
 	}
 
 	async reviewCard(key: string, grade: Grade): Promise<SrsCardRecord | null> {
+		const res = await this.reviewCardWithUndo(key, grade);
+		return res?.updatedCard ?? null;
+	}
+
+	async reviewCardWithUndo(
+		key: string,
+		grade: Grade
+	): Promise<{ updatedCard: SrsCardRecord; undoEntry: ReviewUndoEntry } | null> {
 		await this.ensureLoaded();
 		const current = this.cardsByKey.get(key);
 		if (!current) return null;
 
-		const { updatedCard, revlog } = applyCardReview(current, grade, new Date());
+		const previousCard = clonePlainCard(current);
+		const { updatedCard, revlog } = applyCardReview(previousCard, grade, new Date());
+		const plainUpdated = clonePlainCard(updatedCard);
+		const next = new Map(this.cardsByKey);
+		next.set(key, plainUpdated);
+		this.cardsByKey = next;
+
+		let revlogId: number | undefined;
+		const db = getStudyDB();
+		if (db) {
+			await db.transaction('rw', db.cards, db.revlogs, async () => {
+				await db.cards.put(plainUpdated);
+				revlogId = await db.revlogs.add(revlog);
+			});
+		}
+		return {
+			updatedCard: plainUpdated,
+			undoEntry: { previousCard, revlogId, grade, kind: 'review' }
+		};
+	}
+
+	async setCardSuspended(
+		key: string,
+		suspended: boolean
+	): Promise<{ updatedCard: SrsCardRecord; undoEntry: ReviewUndoEntry } | null> {
+		await this.ensureLoaded();
+		const current = this.cardsByKey.get(key);
+		if (!current) return null;
+
+		const previousCard = clonePlainCard(current);
+		const updatedCard = clonePlainCard({
+			...previousCard,
+			suspended,
+			updatedAt: Date.now()
+		});
 		const next = new Map(this.cardsByKey);
 		next.set(key, updatedCard);
 		this.cardsByKey = next;
 
 		const db = getStudyDB();
+		if (db) await db.cards.put(updatedCard);
+
+		return {
+			updatedCard,
+			undoEntry: { previousCard, grade: 1 as Grade, kind: 'suspend' }
+		};
+	}
+
+	async undoReview(entry: ReviewUndoEntry): Promise<void> {
+		await this.ensureLoaded();
+		const plainPrev = clonePlainCard(entry.previousCard);
+		const next = new Map(this.cardsByKey);
+		next.set(plainPrev.key, plainPrev);
+		this.cardsByKey = next;
+
+		const db = getStudyDB();
 		if (db) {
 			await db.transaction('rw', db.cards, db.revlogs, async () => {
-				await db.cards.put(updatedCard);
-				await db.revlogs.add(revlog);
+				await db.cards.put(plainPrev);
+				if (entry.revlogId !== undefined) {
+					await db.revlogs.delete(entry.revlogId);
+				}
 			});
 		}
-		return updatedCard;
 	}
 }
 

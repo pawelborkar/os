@@ -183,12 +183,6 @@
 		name="twitter:image:alt"
 		content="Engineering Roadmaps and Interview Trackers Hub overview card on os.pawel.in"
 	/>
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link
-		href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
-		rel="stylesheet"
-	/>
 	{@html jsonLd}
 </svelte:head>
 
@@ -423,7 +417,7 @@
 		--emerald: #6ee7b7;
 		min-height: 100vh;
 		min-height: 100dvh;
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		line-height: 1.5;
 		color: var(--text);
 		overflow-wrap: break-word;
@@ -560,7 +554,7 @@
 	h1 {
 		margin: 1.125rem 0 0.875rem;
 		max-width: 740px;
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		font-size: clamp(2.1rem, 1.3rem + 4vw, 4.4rem);
 		line-height: 0.98;
 		font-weight: 700;

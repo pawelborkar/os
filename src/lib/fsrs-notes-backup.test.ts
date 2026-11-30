@@ -8,6 +8,7 @@ import {
 	Rating,
 	sortDueCards
 } from '$lib/srs/fsrs';
+import { studyStore } from '$lib/stores/study.svelte';
 import { deserializeFsrsCard, serializeFsrsCard } from '$lib/db/dexie';
 import {
 	allQuestions,
@@ -74,6 +75,29 @@ describe('FSRS Spaced Repetition Engine', () => {
 
 		const sorted = sortDueCards([newCard, updatedCard], now);
 		expect(sorted.map((c) => c.key)).toEqual(['rev-1', 'new-1']);
+	});
+
+	it('supports review with undo and suspending/unsuspending cards in studyStore', async () => {
+		await studyStore.enrollCard({ ...baseInput, key: 'undo-test-1' });
+		expect(studyStore.isDue('undo-test-1')).toBe(true);
+
+		const res = await studyStore.reviewCardWithUndo('undo-test-1', Rating.Good);
+		expect(res).not.toBeNull();
+		expect(studyStore.cardsByKey.get('undo-test-1')?.card.reps).toBe(1);
+		expect(studyStore.isDue('undo-test-1')).toBe(false);
+
+		await studyStore.undoReview(res!.undoEntry);
+		expect(studyStore.cardsByKey.get('undo-test-1')?.card.reps).toBe(0);
+		expect(studyStore.isDue('undo-test-1')).toBe(true);
+
+		const susp = await studyStore.setCardSuspended('undo-test-1', true);
+		expect(susp).not.toBeNull();
+		expect(studyStore.cardsByKey.get('undo-test-1')?.suspended).toBe(true);
+		expect(studyStore.isDue('undo-test-1')).toBe(false);
+
+		await studyStore.undoReview(susp!.undoEntry);
+		expect(studyStore.cardsByKey.get('undo-test-1')?.suspended).toBe(false);
+		expect(studyStore.isDue('undo-test-1')).toBe(true);
 	});
 });
 

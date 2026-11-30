@@ -175,12 +175,6 @@
 		content="Interactive 10-week backend checklist covering FastAPI, PostgreSQL, SQLAlchemy 2.0, Alembic, Docker, and DevPulse capstone."
 	/>
 	<meta name="twitter:image" content="https://os.pawel.in/assets/og/og-backend.png" />
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link
-		href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
-		rel="stylesheet"
-	/>
 	{@html jsonLd}
 </svelte:head>
 
@@ -404,7 +398,7 @@
 			radial-gradient(circle at 50% 78%, rgba(100, 129, 188, 0.24), transparent 24%),
 			linear-gradient(180deg, #8f9ca3 0%, #52564f 32%, #1a2024 100%);
 		color: var(--text);
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		line-height: 1.5;
 		min-height: 100vh;
 		min-height: 100dvh;
@@ -507,7 +501,7 @@
 
 	.header h1 {
 		margin: 0;
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		letter-spacing: -0.03em;
 		font-size: clamp(1.85rem, 1.2rem + 2.8vw, 2.75rem);
 		font-weight: 700;
@@ -873,7 +867,7 @@
 	}
 
 	.reset-btn {
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		font-size: calc(0.5625rem * var(--type-scale));
 		letter-spacing: 0.1em;
 		text-transform: uppercase;

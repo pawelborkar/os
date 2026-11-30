@@ -3,10 +3,13 @@
 		getCardRetrievability,
 		isCardLeech,
 		previewCardRatings,
+		Rating,
+		State,
 		type CardSeedInput,
 		type Grade
 	} from '$lib/srs/fsrs';
-	import { studyStore } from '$lib/stores/study.svelte';
+	import { renderSafeMarkdown } from '$lib/markdown/render';
+	import { studyStore, type ReviewUndoEntry } from '$lib/stores/study.svelte';
 	import NoteEditor from './NoteEditor.svelte';
 
 	interface Props {
@@ -19,28 +22,112 @@
 	let { open, onClose, starterCandidates = [], onReviewed }: Props = $props();
 
 	let dialogEl: HTMLDialogElement | undefined = $state();
+	let revealBtnEl: HTMLButtonElement | undefined = $state();
+	let answerEl: HTMLDivElement | undefined = $state();
+	let scratchpadEl: HTMLTextAreaElement | undefined = $state();
+	let drawerEl: HTMLElement | undefined = $state();
+	let dragHandleEl: HTMLButtonElement | undefined = $state();
+	let lastNotesTriggerEl: HTMLElement | null = null;
+
 	let flipped = $state(false);
 	let scratchpad = $state('');
+	let showScratchpad = $state(false);
+	let showNotes = $state(false);
+	let showInfo = $state(false);
 	let sessionReviewed = $state(0);
+	let sessionCounts = $state({ again: 0, hard: 0, good: 0, easy: 0 });
+	let undoStack = $state<ReviewUndoEntry[]>([]);
+	let buriedKeys = $state<Set<string>>(new Set());
+	let cardSeconds = $state(0);
+	let statusFeedback = $state('');
+	let drawerHeightPx = $state<number | null>(null);
+	let isDraggingDrawer = $state(false);
+	let drawerAnnouncement = $state('');
+	let dragStartY = 0;
+	let dragStartHeight = 0;
+	let lastRawDragHeight = 0;
+	let dragMoved = false;
 	let pressedOutside = false;
 
-	const currentCard = $derived(studyStore.dueCards[0] ?? null);
+	const activeDueCards = $derived(studyStore.dueCards.filter((c) => !buriedKeys.has(c.key)));
+	const currentCard = $derived(activeDueCards[0] ?? null);
 	const ratingPreviews = $derived(currentCard ? previewCardRatings(currentCard) : []);
 	const leech = $derived(currentCard ? isCardLeech(currentCard) : false);
 	const retrievabilityPct = $derived(
 		currentCard ? Math.round(getCardRetrievability(currentCard) * 100) : 100
 	);
 
+	const queueCounts = $derived.by(() => {
+		let newCount = 0;
+		let learnCount = 0;
+		let reviewCount = 0;
+		for (const item of activeDueCards) {
+			if (item.card.state === State.New) newCount += 1;
+			else if (item.card.state === State.Learning || item.card.state === State.Relearning) learnCount += 1;
+			else reviewCount += 1;
+		}
+		return { newCount, learnCount, reviewCount };
+	});
+
+	const totalSessionWork = $derived(sessionReviewed + activeDueCards.length);
+	const progressPct = $derived(
+		totalSessionWork > 0 ? Math.round((sessionReviewed / totalSessionWork) * 100) : 100
+	);
+
+	const currentStateLabel = $derived.by(() => {
+		if (!currentCard) return '';
+		switch (currentCard.card.state) {
+			case State.New:
+				return 'New';
+			case State.Learning:
+				return 'Learning';
+			case State.Relearning:
+				return 'Relearning';
+			case State.Review:
+				return 'Review';
+			default:
+				return 'Card';
+		}
+	});
+
+	const existingNote = $derived(currentCard ? studyStore.getNote(`item:${currentCard.key}`) : undefined);
+	const existingNoteHtml = $derived(
+		existingNote?.markdown.trim() ? renderSafeMarkdown(existingNote.markdown) : ''
+	);
+	const accuracyPct = $derived(
+		sessionReviewed > 0
+			? Math.round(((sessionCounts.good + sessionCounts.easy) / sessionReviewed) * 100)
+			: 100
+	);
+	const formattedTimer = $derived.by(() => {
+		const capped = Math.min(cardSeconds, 120);
+		const m = Math.floor(capped / 60);
+		const s = capped % 60;
+		return `${m}:${String(s).padStart(2, '0')}${cardSeconds > 120 ? '+' : ''}`;
+	});
+
 	$effect(() => {
 		if (!dialogEl) return;
 		if (open && !dialogEl.open) {
 			flipped = false;
 			scratchpad = '';
+			showScratchpad = false;
+			showNotes = false;
+			statusFeedback = '';
+			cardSeconds = 0;
 			void studyStore.ensureLoaded();
 			dialogEl.showModal();
 		} else if (!open && dialogEl.open) {
 			dialogEl.close();
 		}
+	});
+
+	$effect(() => {
+		if (!open || !currentCard || flipped) return;
+		const timer = setInterval(() => {
+			cardSeconds += 1;
+		}, 1000);
+		return () => clearInterval(timer);
 	});
 
 	function handleCloseEvent() {
@@ -66,33 +153,306 @@
 		pressedOutside = false;
 	}
 
+	function resetCardUi(focusReveal = true) {
+		flipped = false;
+		scratchpad = '';
+		showScratchpad = false;
+		showNotes = false;
+		cardSeconds = 0;
+		if (focusReveal) {
+			queueMicrotask(() => revealBtnEl?.focus({ preventScroll: true }));
+		}
+	}
+
+	function revealAnswer() {
+		if (!currentCard || flipped) return;
+		flipped = true;
+		queueMicrotask(() => answerEl?.focus({ preventScroll: true }));
+	}
+
+	function adjustSessionCount(grade: Grade, delta: 1 | -1) {
+		if (grade === Rating.Again) sessionCounts = { ...sessionCounts, again: Math.max(0, sessionCounts.again + delta) };
+		else if (grade === Rating.Hard) sessionCounts = { ...sessionCounts, hard: Math.max(0, sessionCounts.hard + delta) };
+		else if (grade === Rating.Good) sessionCounts = { ...sessionCounts, good: Math.max(0, sessionCounts.good + delta) };
+		else if (grade === Rating.Easy) sessionCounts = { ...sessionCounts, easy: Math.max(0, sessionCounts.easy + delta) };
+	}
+
 	async function gradeCurrent(grade: Grade) {
 		if (!currentCard) return;
 		const key = currentCard.key;
-		await studyStore.reviewCard(key, grade);
-		sessionReviewed += 1;
-		flipped = false;
-		scratchpad = '';
+		const res = await studyStore.reviewCardWithUndo(key, grade);
+		if (res) {
+			undoStack = [...undoStack.slice(-29), res.undoEntry];
+			sessionReviewed += 1;
+			adjustSessionCount(grade, 1);
+			statusFeedback = '';
+		}
+		resetCardUi(true);
 		onReviewed?.(key);
 	}
 
+	function buryCurrent() {
+		if (!currentCard) return;
+		const next = new Set(buriedKeys);
+		next.add(currentCard.key);
+		buriedKeys = next;
+		statusFeedback = `Buried "${currentCard.title}" for this session.`;
+		resetCardUi(true);
+	}
+
+	function unburyAll() {
+		buriedKeys = new Set();
+		statusFeedback = 'Restored buried cards to the queue.';
+		resetCardUi(true);
+	}
+
+	async function suspendCurrent() {
+		if (!currentCard) return;
+		const res = await studyStore.setCardSuspended(currentCard.key, true);
+		if (res) {
+			undoStack = [...undoStack.slice(-29), res.undoEntry];
+			statusFeedback = `Suspended "${currentCard.title}". Press Z to undo.`;
+		}
+		resetCardUi(true);
+	}
+
+	async function undoLast() {
+		const last = undoStack.at(-1);
+		if (!last) return;
+		undoStack = undoStack.slice(0, -1);
+		await studyStore.undoReview(last);
+		if (last.kind === 'review') {
+			sessionReviewed = Math.max(0, sessionReviewed - 1);
+			adjustSessionCount(last.grade, -1);
+			statusFeedback = `Undid last review for "${last.previousCard.title}".`;
+		} else {
+			statusFeedback = `Unsuspended "${last.previousCard.title}".`;
+		}
+		resetCardUi(true);
+	}
+
 	async function enrollMore() {
-		await studyStore.enrollBatch(starterCandidates, 10);
+		const added = await studyStore.enrollBatch(starterCandidates, 10);
+		if (added > 0) {
+			statusFeedback = `Enrolled ${added} new cards.`;
+			resetCardUi(true);
+		}
+	}
+
+	function toggleScratchpad() {
+		showScratchpad = !showScratchpad;
+		if (showScratchpad) {
+			queueMicrotask(() => scratchpadEl?.focus({ preventScroll: true }));
+		}
+	}
+
+	function getDrawerBounds(): { min: number; max: number } {
+		const dialogH = dialogEl?.clientHeight ?? 640;
+		const max = Math.max(220, dialogH - 44);
+		const min = Math.min(180, max);
+		return { min, max };
+	}
+
+	function clampDrawerHeight(px: number): number {
+		const { min, max } = getDrawerBounds();
+		return Math.round(Math.max(min, Math.min(max, px)));
+	}
+
+	function openNotesDrawer(trigger?: HTMLElement | null) {
+		if (!currentCard) return;
+		lastNotesTriggerEl = trigger ?? (document.activeElement as HTMLElement | null);
+		if (drawerHeightPx === null) {
+			const dialogH = dialogEl?.clientHeight ?? 620;
+			drawerHeightPx = clampDrawerHeight(Math.max(dialogH * 0.62, 320));
+		} else {
+			drawerHeightPx = clampDrawerHeight(drawerHeightPx);
+		}
+		showNotes = true;
+		queueMicrotask(() => {
+			const focusTarget =
+				drawerEl?.querySelector<HTMLElement>('textarea') ??
+				drawerEl?.querySelector<HTMLElement>('.os-note-btn, .os-drawer-close');
+			focusTarget?.focus({ preventScroll: true });
+		});
+	}
+
+	function closeNotesDrawer() {
+		if (!showNotes) return;
+		showNotes = false;
+		isDraggingDrawer = false;
+		queueMicrotask(() => {
+			if (lastNotesTriggerEl && dialogEl?.contains(lastNotesTriggerEl)) {
+				lastNotesTriggerEl.focus({ preventScroll: true });
+			} else if (flipped) {
+				answerEl?.focus({ preventScroll: true });
+			} else {
+				revealBtnEl?.focus({ preventScroll: true });
+			}
+			lastNotesTriggerEl = null;
+		});
+	}
+
+	function toggleNotesDrawer(trigger?: HTMLElement | null) {
+		if (showNotes) closeNotesDrawer();
+		else openNotesDrawer(trigger);
+	}
+
+	function announceDrawerHeight(px: number) {
+		const dialogH = dialogEl?.clientHeight ?? 640;
+		const pct = Math.round((px / dialogH) * 100);
+		drawerAnnouncement = `Notes drawer height ${pct}%`;
+	}
+
+	function cycleDrawerPreset() {
+		const dialogH = dialogEl?.clientHeight ?? 640;
+		const half = clampDrawerHeight(dialogH * 0.52);
+		const tall = clampDrawerHeight(dialogH * 0.82);
+		const compact = clampDrawerHeight(dialogH * 0.34);
+		const current = drawerHeightPx ?? half;
+		const next = current < half - 20 ? half : current < tall - 20 ? tall : compact;
+		drawerHeightPx = next;
+		announceDrawerHeight(next);
+	}
+
+	function handleDrawerPointerDown(e: PointerEvent) {
+		if (e.button !== 0 || !dragHandleEl || !drawerEl) return;
+		dragStartY = e.clientY;
+		dragStartHeight = drawerEl.getBoundingClientRect().height;
+		lastRawDragHeight = dragStartHeight;
+		dragMoved = false;
+		dragHandleEl.setPointerCapture(e.pointerId);
+	}
+
+	function handleDrawerPointerMove(e: PointerEvent) {
+		if (!dragHandleEl?.hasPointerCapture(e.pointerId)) return;
+		const deltaY = dragStartY - e.clientY;
+		if (!dragMoved && Math.abs(deltaY) < 4) return;
+		dragMoved = true;
+		isDraggingDrawer = true;
+		lastRawDragHeight = dragStartHeight + deltaY;
+		drawerHeightPx = clampDrawerHeight(lastRawDragHeight);
+	}
+
+	function handleDrawerLostCapture() {
+		const shouldDismiss = dragMoved && lastRawDragHeight < 115;
+		isDraggingDrawer = false;
+		if (shouldDismiss) {
+			const dialogH = dialogEl?.clientHeight ?? 640;
+			drawerHeightPx = clampDrawerHeight(dialogH * 0.52);
+			closeNotesDrawer();
+		} else if (dragMoved && drawerHeightPx !== null) {
+			announceDrawerHeight(drawerHeightPx);
+		}
+		dragMoved = false;
+	}
+
+	function handleDrawerHandleKeydown(e: KeyboardEvent) {
+		const { min, max } = getDrawerBounds();
+		const current = drawerHeightPx ?? clampDrawerHeight((dialogEl?.clientHeight ?? 640) * 0.52);
+		let next: number | null = null;
+		if (e.key === 'ArrowUp') next = clampDrawerHeight(current + 28);
+		else if (e.key === 'ArrowDown') next = clampDrawerHeight(current - 28);
+		else if (e.key === 'Home') next = max;
+		else if (e.key === 'End') next = min;
+		else if (e.key === 'Enter' || e.key === ' ') {
+			e.preventDefault();
+			cycleDrawerPreset();
+			return;
+		}
+		if (next !== null) {
+			e.preventDefault();
+			drawerHeightPx = next;
+			announceDrawerHeight(next);
+		}
+	}
+
+	function handleDialogCancel(e: Event) {
+		if (showNotes) {
+			e.preventDefault();
+			closeNotesDrawer();
+		}
 	}
 
 	function handleKeydown(e: KeyboardEvent) {
-		if (!open || !currentCard) return;
-		const tag = (e.target as HTMLElement | null)?.tagName;
-		if (tag === 'TEXTAREA' || tag === 'INPUT') return;
+		if (!open) return;
+		const target = e.target as HTMLElement | null;
+		const tag = target?.tagName;
+		if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT' || target?.isContentEditable) {
+			return;
+		}
 
-		if (e.code === 'Space' && !flipped) {
+		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
+			if (undoStack.length > 0 && !showNotes) {
+				e.preventDefault();
+				void undoLast();
+			}
+			return;
+		}
+
+		if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+		const key = e.key.toLowerCase();
+		if (showNotes) {
+			if (key === 'n') {
+				e.preventDefault();
+				closeNotesDrawer();
+			}
+			return;
+		}
+
+		if (key === 'z' && undoStack.length > 0) {
 			e.preventDefault();
-			flipped = true;
-		} else if (flipped && ['1', '2', '3', '4'].includes(e.key)) {
+			void undoLast();
+			return;
+		}
+
+		if (!currentCard) return;
+
+		if (key === 'i') {
 			e.preventDefault();
-			const idx = Number(e.key) - 1;
-			const target = ratingPreviews[idx];
-			if (target) void gradeCurrent(target.grade);
+			showInfo = !showInfo;
+			return;
+		}
+		if (key === 't') {
+			e.preventDefault();
+			toggleScratchpad();
+			return;
+		}
+		if (key === 'n') {
+			e.preventDefault();
+			toggleNotesDrawer();
+			return;
+		}
+		if (key === 'b' || e.key === '-') {
+			e.preventDefault();
+			buryCurrent();
+			return;
+		}
+		if (key === 's' || e.key === '@') {
+			e.preventDefault();
+			void suspendCurrent();
+			return;
+		}
+
+		const isNativeInteractive =
+			target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement;
+
+		if (!flipped) {
+			if ((e.code === 'Space' || e.key === 'Enter') && !isNativeInteractive) {
+				e.preventDefault();
+				revealAnswer();
+			}
+		} else {
+			if (['1', '2', '3', '4'].includes(e.key)) {
+				e.preventDefault();
+				const idx = Number(e.key) - 1;
+				const choice = ratingPreviews[idx];
+				if (choice) void gradeCurrent(choice.grade);
+			} else if ((e.code === 'Space' || e.key === 'Enter') && !isNativeInteractive) {
+				e.preventDefault();
+				const goodChoice = ratingPreviews[2];
+				void gradeCurrent(goodChoice ? goodChoice.grade : Rating.Good);
+			}
 		}
 	}
 </script>
@@ -101,142 +461,428 @@
 
 <dialog
 	bind:this={dialogEl}
-	class="os-dialog"
+	class="os-dialog os-anki-dialog"
 	closedby="any"
 	aria-labelledby="os-srs-dialog-title"
+	oncancel={handleDialogCancel}
 	onclose={handleCloseEvent}
 	onpointerdown={handlePointerDown}
 	onpointerup={handlePointerUp}
 >
-	<div class="os-dialog-head">
-		<div>
-			<h1 id="os-srs-dialog-title">FSRS Spaced Repetition</h1>
-			<div style="font-size:0.78rem;opacity:0.72;">
-				Due now: {studyStore.dueCount} · Enrolled cards: {studyStore.cardsByKey.size} · Session: {sessionReviewed}
-			</div>
-		</div>
-		<button type="button" class="os-dialog-close" onclick={() => dialogEl?.close()}>Close</button>
+	<div class="os-anki-progress" aria-hidden="true">
+		<span style={`width:${progressPct}%`}></span>
 	</div>
 
-	<div class="os-dialog-body">
+	<div class="os-dialog-head os-anki-head">
+		<div class="os-anki-head-left">
+			<div class="os-anki-title-row">
+				<h1 id="os-srs-dialog-title">FSRS Review</h1>
+				<div class="os-anki-counts" aria-label="Due queue breakdown">
+					<span
+						class="os-anki-count is-new"
+						data-active={currentCard?.card.state === State.New}
+						title="New cards due"
+					>
+						{queueCounts.newCount}
+					</span>
+					<span class="os-anki-count-sep" aria-hidden="true">+</span>
+					<span
+						class="os-anki-count is-learn"
+						data-active={currentCard?.card.state === State.Learning || currentCard?.card.state === State.Relearning}
+						title="Learning & relearning cards due"
+					>
+						{queueCounts.learnCount}
+					</span>
+					<span class="os-anki-count-sep" aria-hidden="true">+</span>
+					<span
+						class="os-anki-count is-review"
+						data-active={currentCard?.card.state === State.Review}
+						title="Review cards due"
+					>
+						{queueCounts.reviewCount}
+					</span>
+				</div>
+			</div>
+			<div class="os-anki-sub">
+				<span>Session: {sessionReviewed}</span>
+				{#if currentCard}
+					<span aria-hidden="true">·</span>
+					<span class="os-anki-timer" title="Time on current card">{formattedTimer}</span>
+				{/if}
+				{#if buriedKeys.size > 0}
+					<span aria-hidden="true">·</span>
+					<span>Buried: {buriedKeys.size}</span>
+				{/if}
+			</div>
+		</div>
+
+		<div class="os-anki-head-actions">
+			<button
+				type="button"
+				class="os-anki-tool-btn"
+				disabled={undoStack.length === 0}
+				onclick={undoLast}
+				title="Undo last action (Z)"
+				aria-label="Undo last action"
+			>
+				Undo
+			</button>
+			{#if currentCard}
+				<button
+					type="button"
+					class="os-anki-tool-btn"
+					aria-pressed={showNotes}
+					onclick={(e) => toggleNotesDrawer(e.currentTarget)}
+					title="Open notes drawer (N)"
+				>
+					Notes{existingNote?.markdown.trim() ? ' •' : ''}
+				</button>
+				<button
+					type="button"
+					class="os-anki-tool-btn"
+					aria-pressed={showInfo}
+					onclick={() => (showInfo = !showInfo)}
+					title="Toggle FSRS card stats (I)"
+				>
+					Info
+				</button>
+				<button
+					type="button"
+					class="os-anki-tool-btn"
+					onclick={buryCurrent}
+					title="Bury card until end of session (B)"
+				>
+					Bury
+				</button>
+				<button
+					type="button"
+					class="os-anki-tool-btn"
+					onclick={suspendCurrent}
+					title="Suspend card from deck (S)"
+				>
+					Suspend
+				</button>
+			{/if}
+			<button type="button" class="os-dialog-close" onclick={() => dialogEl?.close()}>Close</button>
+		</div>
+	</div>
+
+	<div class="os-dialog-body os-anki-body">
+		{#if statusFeedback}
+			<div class="os-anki-status" role="status" aria-live="polite">{statusFeedback}</div>
+		{/if}
+
 		{#if currentCard}
-			<div class="os-srs-card">
-				<div class="os-srs-meta">
-					<span>{currentCard.category}</span>
-					{#if currentCard.priority}<span>· {currentCard.priority}</span>{/if}
-					<span>· Reps: {currentCard.card.reps}</span>
-					<span>· Lapses: {currentCard.card.lapses}</span>
-					<span>· Recall est: {retrievabilityPct}%</span>
+			{#if showInfo}
+				<div class="os-anki-info-bar" aria-label="FSRS card parameters">
+					<span>State: <strong>{currentStateLabel}</strong></span>
+					<span>Reps: <strong>{currentCard.card.reps}</strong></span>
+					<span>Lapses: <strong>{currentCard.card.lapses}</strong></span>
+					<span>Recall est: <strong>{retrievabilityPct}%</strong></span>
+					<span>Stability: <strong>{currentCard.card.stability.toFixed(1)}d</strong></span>
+					<span>Difficulty: <strong>{currentCard.card.difficulty.toFixed(1)}</strong></span>
+				</div>
+			{/if}
+
+			<div class="os-anki-stage">
+				<div class="os-anki-badges">
+					<span class="os-anki-badge">{currentCard.category}</span>
+					{#if currentCard.priority}
+						<span class="os-anki-badge">{currentCard.priority}</span>
+					{/if}
+					{#if leech}
+						<span class="os-anki-badge is-leech">Leech · {currentCard.card.lapses} lapses</span>
+					{/if}
+					{#if existingNote?.markdown.trim()}
+						<span class="os-anki-badge is-note">Has note</span>
+					{/if}
 				</div>
 
-				<h2 style="margin:0;font-size:1.08rem;">{currentCard.title}</h2>
-				<p style="margin:0;white-space:pre-line;opacity:0.9;">{currentCard.front}</p>
+				<div class="os-anki-front">
+					<h2 class="os-anki-question">{currentCard.title}</h2>
+					<p class="os-anki-prompt">{currentCard.front}</p>
 
-				{#if currentCard.code}
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-					<pre
-						class="cr-source-code"
-						tabindex="0"
-						role="region"
-						aria-label="Flashcard code snippet"
-						style="margin:0;padding:0.75rem;border-radius:8px;background:rgba(0,0,0,0.45);overflow-x:auto;font-size:0.82rem;"
-					><code>{currentCard.code}</code></pre>
-				{/if}
-
-				{#if !flipped}
-					<label style="display:grid;gap:0.35rem;font-size:0.8rem;">
-						<span style="opacity:0.75;">Quick recall scratchpad (optional before flipping)</span>
-						<textarea
-							class="os-note-textarea"
-							rows="2"
-							bind:value={scratchpad}
-							placeholder="Write a 1-line mental answer, output, or complexity before revealing…"
-						></textarea>
-					</label>
-					<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-						<button
-							type="button"
-							class="os-pill-btn os-pill-btn--accent"
-							onclick={() => (flipped = true)}
-						>
-							Reveal Answer (Space)
-						</button>
-					</div>
-				{:else}
-					{#if leech}
-						<div class="os-leech-banner">
-							<strong>Weak spot detected ({currentCard.card.lapses} lapses):</strong> Summarize the core invariant in your personal notes below so it sticks.
-						</div>
-					{/if}
-
-					{#if currentCard.output}
+					{#if currentCard.code}
 						<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 						<pre
+							class="cr-source-code os-anki-code"
 							tabindex="0"
 							role="region"
-							aria-label="Expected output or reference code"
-							style="margin:0;padding:0.75rem;border-radius:8px;background:rgba(0,0,0,0.45);overflow-x:auto;font-size:0.82rem;"
-						><code>{currentCard.output}</code></pre>
+							aria-label="Flashcard code snippet"
+						><code>{currentCard.code}</code></pre>
 					{/if}
 
-					<div style="padding:0.75rem;border-radius:8px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.25);">
-						<div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.06em;opacity:0.75;margin-bottom:0.35rem;">
-							Model Answer
-						</div>
-						<p style="margin:0;white-space:pre-line;line-height:1.55;">{currentCard.back}</p>
-						{#if currentCard.follow}
-							<p style="margin:0.55rem 0 0;font-size:0.85rem;opacity:0.85;">
-								<strong>Follow-up:</strong> {currentCard.follow}
-							</p>
-						{/if}
-						{#if currentCard.ref}
-							<p style="margin:0.5rem 0 0;font-size:0.8rem;">
-								<a href={currentCard.ref} target="_blank" rel="noopener noreferrer" style="color:#7fd7f8;">
-									Reference docs ↗
-								</a>
-							</p>
-						{/if}
-					</div>
-
-					<NoteEditor
-						noteKey={`item:${currentCard.key}`}
-						scope="item"
-						page={currentCard.page}
-						title={currentCard.title}
-						compact={true}
-					/>
-
-					<div class="os-srs-ratings" role="group" aria-label="Rate recall">
-						{#each ratingPreviews as p, idx}
+					{#if !flipped}
+						<div class="os-anki-front-tools">
 							<button
 								type="button"
-								class="os-rate-btn"
-								data-grade={p.grade}
-								onclick={() => gradeCurrent(p.grade)}
+								class="os-note-btn"
+								aria-pressed={showScratchpad}
+								onclick={toggleScratchpad}
 							>
-								<strong>{idx + 1}. {p.label}</strong>
-								<span class="os-rate-ivl">{p.intervalText}</span>
+								{showScratchpad ? 'Hide scratchpad' : 'Type recall attempt (T)'}
 							</button>
-						{/each}
+						</div>
+						{#if showScratchpad}
+							<label class="os-anki-scratch">
+								<span class="os-anki-scratch-label">Mental answer / output / complexity</span>
+								<textarea
+									bind:this={scratchpadEl}
+									class="os-note-textarea"
+									rows="2"
+									bind:value={scratchpad}
+									placeholder="Jot down key points before revealing…"
+								></textarea>
+							</label>
+						{/if}
+					{/if}
+				</div>
+
+				{#if flipped}
+					<hr class="os-anki-divider" />
+
+					<div
+						id="os-srs-answer"
+						class="os-anki-back"
+						bind:this={answerEl}
+						tabindex="-1"
+						aria-label="Answer"
+					>
+						{#if scratchpad.trim()}
+							<div class="os-anki-attempt">
+								<div class="os-anki-section-label">Your Attempt</div>
+								<p>{scratchpad}</p>
+							</div>
+						{/if}
+
+						{#if leech}
+							<div class="os-leech-banner">
+								<strong>Weak spot ({currentCard.card.lapses} lapses):</strong> Press <kbd>N</kbd> to capture the core invariant in your notes or <kbd>S</kbd> to suspend.
+							</div>
+						{/if}
+
+						{#if currentCard.output}
+							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+							<pre
+								class="os-anki-code"
+								tabindex="0"
+								role="region"
+								aria-label="Expected output or reference code"
+							><code>{currentCard.output}</code></pre>
+						{/if}
+
+						<div class="os-anki-answer-box">
+							<div class="os-anki-section-label">Model Answer</div>
+							<p class="os-anki-answer-text">{currentCard.back}</p>
+							{#if currentCard.follow}
+								<p class="os-anki-followup">
+									<strong>Follow-up:</strong> {currentCard.follow}
+								</p>
+							{/if}
+							{#if currentCard.ref}
+								<p class="os-anki-ref">
+									<a href={currentCard.ref} target="_blank" rel="noopener noreferrer">
+										Reference docs ↗
+									</a>
+								</p>
+							{/if}
+						</div>
+
+						{#if existingNoteHtml}
+							<div class="os-anki-note-snippet">
+								<div class="os-anki-note-snippet-head">
+									<span class="os-anki-section-label">Personal Note</span>
+									<button
+										type="button"
+										class="os-note-btn"
+										onclick={(e) => openNotesDrawer(e.currentTarget)}
+									>
+										Edit (N)
+									</button>
+								</div>
+								<div class="os-note-preview">{@html existingNoteHtml}</div>
+							</div>
+						{:else}
+							<div class="os-anki-back-tools">
+								<button
+									type="button"
+									class="os-note-btn"
+									onclick={(e) => openNotesDrawer(e.currentTarget)}
+								>
+									+ Add personal note (N)
+								</button>
+							</div>
+						{/if}
 					</div>
 				{/if}
 			</div>
 		{:else}
-			<div class="os-srs-card">
-				<h2 style="margin:0;font-size:1.05rem;">All caught up for now!</h2>
-				<p style="margin:0;opacity:0.82;">
-					{studyStore.cardsByKey.size === 0
-						? 'Your FSRS deck is empty. Enroll 10 high-yield 80/20 cards or click "+ Add to FSRS" on any question or note.'
-						: `You have 0 due cards across ${studyStore.cardsByKey.size} enrolled cards.`}
+			<div class="os-anki-done">
+				<h2>{sessionReviewed > 0 ? 'Session complete!' : 'All caught up for now!'}</h2>
+				<p>
+					{#if studyStore.cardsByKey.size === 0}
+						Your FSRS deck is empty. Enroll 10 high-yield 80/20 cards or click "+ Add to FSRS" on any question.
+					{:else if buriedKeys.size > 0}
+						No active due cards left ({buriedKeys.size} buried for this session across {studyStore.cardsByKey.size} enrolled cards).
+					{:else}
+						You have 0 due cards across {studyStore.cardsByKey.size} enrolled cards.
+					{/if}
 				</p>
-				{#if starterCandidates.length > 0}
-					<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+
+				{#if sessionReviewed > 0}
+					<div class="os-anki-summary-grid">
+						<div class="os-anki-stat">
+							<span>Reviewed</span>
+							<strong>{sessionReviewed}</strong>
+						</div>
+						<div class="os-anki-stat">
+							<span>Pass rate</span>
+							<strong>{accuracyPct}%</strong>
+						</div>
+						<div class="os-anki-stat">
+							<span>Again / Hard</span>
+							<strong>{sessionCounts.again} / {sessionCounts.hard}</strong>
+						</div>
+						<div class="os-anki-stat">
+							<span>Good / Easy</span>
+							<strong>{sessionCounts.good} / {sessionCounts.easy}</strong>
+						</div>
+					</div>
+				{/if}
+
+				<div class="os-anki-done-actions">
+					{#if buriedKeys.size > 0}
+						<button type="button" class="os-pill-btn os-pill-btn--accent" onclick={unburyAll}>
+							Review {buriedKeys.size} Buried Card{buriedKeys.size === 1 ? '' : 's'}
+						</button>
+					{/if}
+					{#if starterCandidates.length > 0}
 						<button type="button" class="os-pill-btn os-pill-btn--accent" onclick={enrollMore}>
 							+ Enroll 10 80/20 Cards
 						</button>
-					</div>
-				{/if}
+					{/if}
+				</div>
 			</div>
 		{/if}
 	</div>
+
+	{#if currentCard}
+		<div class="os-anki-footer">
+			{#if !flipped}
+				<!-- svelte-ignore a11y_autofocus -->
+				<button
+					bind:this={revealBtnEl}
+					id="os-srs-reveal-btn"
+					type="button"
+					class="os-anki-show-btn"
+					autofocus
+					onclick={revealAnswer}
+				>
+					<span>Show Answer</span>
+					<kbd class="os-kbd">Space</kbd>
+				</button>
+			{:else}
+				<div class="os-srs-ratings" role="group" aria-label="Rate recall">
+					{#each ratingPreviews as p, idx}
+						<button
+							type="button"
+							class="os-rate-btn"
+							data-grade={p.grade}
+							data-default={p.grade === Rating.Good}
+							onclick={() => gradeCurrent(p.grade)}
+						>
+							<span class="os-rate-ivl">{p.intervalText}</span>
+							<span class="os-rate-label">
+								<kbd class="os-kbd">{idx + 1}</kbd>
+								<strong>{p.label}</strong>
+							</span>
+						</button>
+					{/each}
+				</div>
+			{/if}
+			<div class="os-anki-shortcuts" aria-hidden="true">
+				<span><kbd>Space</kbd> {flipped ? 'Good' : 'Show'}</span>
+				{#if flipped}
+					<span><kbd>1–4</kbd> Rate</span>
+				{:else}
+					<span><kbd>T</kbd> Scratchpad</span>
+				{/if}
+				<span><kbd>N</kbd> Notes</span>
+				<span><kbd>Z</kbd> Undo</span>
+				<span><kbd>B</kbd> Bury</span>
+				<span><kbd>S</kbd> Suspend</span>
+				<span><kbd>I</kbd> Info</span>
+			</div>
+		</div>
+
+		<button
+			type="button"
+			class="os-notes-scrim"
+			data-open={showNotes}
+			tabindex="-1"
+			inert={!showNotes}
+			aria-label="Close notes drawer"
+			onclick={closeNotesDrawer}
+		></button>
+
+		<section
+			bind:this={drawerEl}
+			class="os-notes-drawer"
+			data-open={showNotes}
+			data-dragging={isDraggingDrawer}
+			inert={!showNotes}
+			aria-label="Personal notes drawer"
+			style={drawerHeightPx ? `height:${drawerHeightPx}px` : undefined}
+		>
+			<button
+				bind:this={dragHandleEl}
+				type="button"
+				class="os-drawer-handle"
+				class:is-dragging={isDraggingDrawer}
+				aria-label="Resize notes drawer. Drag or use Up and Down arrow keys to adjust height."
+				onpointerdown={handleDrawerPointerDown}
+				onpointermove={handleDrawerPointerMove}
+				onlostpointercapture={handleDrawerLostCapture}
+				onkeydown={handleDrawerHandleKeydown}
+			>
+				<span class="os-drawer-pill" aria-hidden="true"></span>
+			</button>
+
+			<div class="os-notes-drawer-head">
+				<div class="os-notes-drawer-title">
+					<strong>Notes</strong>
+					<span>{currentCard.title}</span>
+				</div>
+				<div class="os-notes-drawer-actions">
+					<button
+						type="button"
+						class="os-note-btn"
+						onclick={cycleDrawerPreset}
+						title="Cycle drawer height"
+					>
+						Resize
+					</button>
+					<button
+						type="button"
+						class="os-note-btn os-drawer-close"
+						onclick={closeNotesDrawer}
+						title="Close notes drawer (Esc or N)"
+					>
+						Done
+					</button>
+				</div>
+			</div>
+
+			<div class="os-notes-drawer-body">
+				<NoteEditor
+					noteKey={`item:${currentCard.key}`}
+					scope="item"
+					page={currentCard.page}
+					title={currentCard.title}
+					compact={false}
+				/>
+			</div>
+			<div class="os-sr-only" aria-live="polite">{drawerAnnouncement}</div>
+		</section>
+	{/if}
 </dialog>

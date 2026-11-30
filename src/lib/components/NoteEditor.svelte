@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import type { NoteScope } from '$lib/db/dexie';
 	import { handleMarkdownTextareaKeydown, renderSafeMarkdown } from '$lib/markdown/render';
 	import type { CardSeedInput } from '$lib/srs/fsrs';
@@ -32,15 +32,37 @@
 	let tags = $state<string[]>([]);
 	let saveStatus = $state('');
 	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	let pendingPayload: {
+		key: string;
+		scope: NoteScope;
+		page: string;
+		title: string;
+		markdown: string;
+		tags: string[];
+	} | null = null;
 	let loadedForKey = $state('');
+
+	function flushPendingSave() {
+		if (!pendingPayload) return;
+		const payload = pendingPayload;
+		pendingPayload = null;
+		clearTimeout(saveTimer);
+		saveTimer = undefined;
+		void studyStore.saveNote(payload);
+	}
 
 	onMount(() => {
 		void studyStore.ensureLoaded();
 	});
 
+	onDestroy(() => {
+		flushPendingSave();
+	});
+
 	$effect(() => {
 		const existing = studyStore.getNote(noteKey);
 		if (loadedForKey !== noteKey) {
+			flushPendingSave();
 			loadedForKey = noteKey;
 			draft = existing?.markdown ?? '';
 			tags = existing?.tags ? [...existing.tags] : [];
@@ -54,16 +76,21 @@
 	function scheduleSave(nextMarkdown: string, nextTags: string[]) {
 		saveStatus = 'Saving…';
 		clearTimeout(saveTimer);
+		const payload = {
+			key: noteKey,
+			scope,
+			page,
+			title,
+			markdown: nextMarkdown,
+			tags: [...nextTags]
+		};
+		pendingPayload = payload;
 		saveTimer = setTimeout(async () => {
-			await studyStore.saveNote({
-				key: noteKey,
-				scope,
-				page,
-				title,
-				markdown: nextMarkdown,
-				tags: nextTags
-			});
-			saveStatus = nextMarkdown.trim() || nextTags.length ? 'Saved to IndexedDB' : 'Cleared';
+			if (pendingPayload === payload) pendingPayload = null;
+			await studyStore.saveNote(payload);
+			if (loadedForKey === payload.key) {
+				saveStatus = payload.markdown.trim() || payload.tags.length ? 'Saved to IndexedDB' : 'Cleared';
+			}
 		}, 350);
 	}
 

@@ -163,12 +163,6 @@
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content="Auth Mastery Checklist: JWT, Refresh Tokens &amp; Security" />
 	<meta name="twitter:image" content="https://os.pawel.in/assets/og/og-auth.png" />
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link
-		href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
-		rel="stylesheet"
-	/>
 	{@html jsonLd}
 </svelte:head>
 
@@ -410,7 +404,7 @@
 			radial-gradient(circle at 50% 78%, rgba(100, 129, 188, 0.24), transparent 24%),
 			linear-gradient(180deg, #8f9ca3 0%, #52564f 32%, #1a2024 100%);
 		color: var(--text);
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		line-height: 1.5;
 		min-height: 100vh;
 		min-height: 100dvh;
@@ -843,7 +837,7 @@
 		background: rgba(255, 138, 138, 0.1);
 	}
 	.reset-btn {
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		font-size: calc(0.5625rem * var(--type-scale));
 		letter-spacing: 0.1em;
 		text-transform: uppercase;

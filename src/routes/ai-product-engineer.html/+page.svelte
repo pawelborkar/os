@@ -205,12 +205,6 @@
 	<meta name="twitter:card" content="summary_large_image" />
 	<meta name="twitter:title" content="AI Product Engineer Roadmap | 6-Week FastAPI &amp; LLM Plan" />
 	<meta name="twitter:image" content="https://os.pawel.in/assets/og/og-ai-product-engineer.png" />
-	<link rel="preconnect" href="https://fonts.googleapis.com" />
-	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-	<link
-		href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&display=swap"
-		rel="stylesheet"
-	/>
 	{@html jsonLd}
 </svelte:head>
 
@@ -492,7 +486,7 @@
 <style>
 	.ai-page {
 		position: relative;
-		font-family: 'Outfit', sans-serif;
+		font-family: var(--os-font-sans);
 		background: #0d1117;
 		color: #f0f0f0;
 		min-height: 100vh;
