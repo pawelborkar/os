@@ -1,39 +1,52 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://os.pawel.in/</loc>
-    <lastmod>2026-11-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
+    <lastmod>2026-11-30</lastmod>
+    <image:image>
+      <image:loc>https://os.pawel.in/assets/og/og-hub.png</image:loc>
+      <image:title>Engineering Roadmaps &amp; Interview Trackers Hub</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://os.pawel.in/interview-questions.html</loc>
-    <lastmod>2026-11-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <lastmod>2026-11-30</lastmod>
+    <image:image>
+      <image:loc>https://os.pawel.in/assets/og/og-interview-questions.png</image:loc>
+      <image:title>JS, React, DSA, Python &amp; AI Interview Questions</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://os.pawel.in/ai-product-engineer.html</loc>
-    <lastmod>2026-11-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <lastmod>2026-11-30</lastmod>
+    <image:image>
+      <image:loc>https://os.pawel.in/assets/og/og-ai-product-engineer.png</image:loc>
+      <image:title>AI Product Engineer Roadmap</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://os.pawel.in/backend.html</loc>
-    <lastmod>2026-11-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <lastmod>2026-11-30</lastmod>
+    <image:image>
+      <image:loc>https://os.pawel.in/assets/og/og-backend.png</image:loc>
+      <image:title>Backend Stack Mastery Roadmap</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://os.pawel.in/auth.html</loc>
-    <lastmod>2026-11-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <lastmod>2026-11-30</lastmod>
+    <image:image>
+      <image:loc>https://os.pawel.in/assets/og/og-auth.png</image:loc>
+      <image:title>Auth Mastery &amp; Security Checklist</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://os.pawel.in/workout.html</loc>
-    <lastmod>2026-11-25</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
+    <lastmod>2026-11-30</lastmod>
+    <image:image>
+      <image:loc>https://os.pawel.in/assets/og/og-workout.png</image:loc>
+      <image:title>7-Day Body Recomposition Workout Tracker</image:title>
+    </image:image>
   </url>
 </urlset>

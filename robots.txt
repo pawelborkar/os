@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /*.csv$
 
 Sitemap: https://os.pawel.in/sitemap.xml

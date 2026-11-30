@@ -4,73 +4,127 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="text-scale" content="scale">
-<title>Auth Mastery Checklist | JWT, Refresh Token Rotation, Password Hashing &amp; API Security</title>
-<meta name="description" content="Interactive authentication engineering checklist covering stateless JWT vs sessions, bcrypt and Argon2 password hashing, refresh token rotation, httpOnly cookies, CSRF/XSS defenses, and FastAPI auth security.">
-<meta name="keywords" content="authentication checklist, JWT security, refresh token rotation, password hashing bcrypt argon2, httpOnly cookies SameSite CSRF XSS, FastAPI get_current_user OAuth2 RBAC, stateless JWT vs stateful sessions, JWT alg none attack, auth interview questions, how to implement JWT authentication from scratch">
-<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
+<title>Auth Mastery Checklist: JWT, Refresh Tokens &amp; Security</title>
+<meta name="description" content="Interactive authentication checklist: JWT HS256/RS256, Argon2 &amp; bcrypt hashing, refresh token rotation, httpOnly SameSite cookies, CSRF/XSS, and FastAPI RBAC.">
+<meta name="author" content="Pawel">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
 <meta name="theme-color" content="#0e0f14">
 <link rel="canonical" href="https://os.pawel.in/auth.html">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/favicon-96.png" sizes="96x96" type="image/png">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
 <meta property="og:site_name" content="Pawel's Trackers Hub">
 <meta property="og:url" content="https://os.pawel.in/auth.html">
-<meta property="og:title" content="Auth Mastery Checklist | JWT, Refresh Tokens &amp; Auth Security">
+<meta property="og:title" content="Auth Mastery Checklist: JWT, Refresh Tokens &amp; Security">
 <meta property="og:description" content="Study web authentication from first principles: JWT signing (HS256/RS256), Argon2/bcrypt hashing, refresh token rotation, httpOnly cookies, and production security edge cases.">
-<meta property="og:image" content="https://dummyimage.com/1200x630/080808/ddd8cf&amp;text=Auth+Mastery+Checklist">
+<meta property="og:image" content="https://os.pawel.in/assets/og/og-auth.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Auth Mastery and Security Checklist card on os.pawel.in">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:url" content="https://os.pawel.in/auth.html">
-<meta name="twitter:title" content="Auth Mastery Checklist">
+<meta name="twitter:title" content="Auth Mastery Checklist: JWT, Refresh Tokens &amp; Security">
 <meta name="twitter:description" content="Interactive auth study roadmap for JWT, sessions, refresh token rotation, httpOnly cookies, CSRF/XSS, and production security edge cases.">
+<meta name="twitter:image" content="https://os.pawel.in/assets/og/og-auth.png">
+<meta name="twitter:image:alt" content="Auth Mastery and Security Checklist card on os.pawel.in">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
-  "@type": "WebPage",
-  "name": "Auth Mastery Checklist",
-  "url": "https://os.pawel.in/auth.html",
-  "description": "Interactive authentication checklist for JWT internals, bcrypt and Argon2 password hashing, refresh token rotation, httpOnly cookies, FastAPI protected routes, and auth security interviews.",
-  "keywords": [
-    "JWT authentication",
-    "refresh token rotation",
-    "bcrypt argon2 password hashing",
-    "httpOnly cookies CSRF XSS",
-    "FastAPI auth security interview"
-  ],
-  "about": [
-    "Authentication",
-    "JSON Web Tokens (JWT)",
-    "HS256 and RS256",
-    "Refresh token rotation",
-    "Password hashing with bcrypt and Argon2",
-    "httpOnly cookies and SameSite CSRF protection",
-    "FastAPI authentication dependencies",
-    "Role-based access control (RBAC)"
-  ],
-  "hasPart": [
+  "@graph": [
     {
-      "@type": "WebPageElement",
-      "name": "Foundational Concepts",
-      "description": "Core authentication tradeoffs covering stateful sessions versus stateless JWTs, token claims (exp, iat, sub, jti), HS256 vs RS256, and bcrypt/Argon2 password hashing."
+      "@type": "WebSite",
+      "@id": "https://os.pawel.in/#website",
+      "url": "https://os.pawel.in/",
+      "name": "Pawel's Trackers Hub",
+      "inLanguage": "en"
     },
     {
-      "@type": "WebPageElement",
-      "name": "Build It From Scratch",
-      "description": "Practical implementation of signup, login, refresh token rotation in database, FastAPI get_current_user dependency, RBAC, and httpOnly cookie storage."
+      "@type": "ImageObject",
+      "@id": "https://os.pawel.in/auth.html#primaryimage",
+      "url": "https://os.pawel.in/assets/og/og-auth.png",
+      "width": 1200,
+      "height": 630,
+      "caption": "Auth Mastery & Security Checklist"
     },
     {
-      "@type": "WebPageElement",
-      "name": "What Breaks It",
-      "description": "Security failure modes including alg:none attacks, log leakage, XSS token theft, CSRF mitigation, rate limiting, and refresh reuse detection."
+      "@type": "BreadcrumbList",
+      "@id": "https://os.pawel.in/auth.html#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Hub",
+          "item": "https://os.pawel.in/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Auth Mastery",
+          "item": "https://os.pawel.in/auth.html"
+        }
+      ]
     },
     {
-      "@type": "WebPageElement",
-      "name": "Explain It Cold",
-      "description": "Interview pressure questions for scaling auth to 1M users with Redis blocklists, session tradeoffs, and production hardening."
+      "@type": "WebPage",
+      "@id": "https://os.pawel.in/auth.html#webpage",
+      "url": "https://os.pawel.in/auth.html",
+      "name": "Auth Mastery Checklist: JWT, Refresh Tokens & Security",
+      "description": "Interactive authentication checklist for JWT internals, bcrypt and Argon2 password hashing, refresh token rotation, httpOnly cookies, FastAPI protected routes, and auth security interviews.",
+      "isPartOf": { "@id": "https://os.pawel.in/#website" },
+      "primaryImageOfPage": { "@id": "https://os.pawel.in/auth.html#primaryimage" },
+      "breadcrumb": { "@id": "https://os.pawel.in/auth.html#breadcrumb" },
+      "datePublished": "2026-11-25",
+      "dateModified": "2026-11-30",
+      "inLanguage": "en",
+      "about": [
+        { "@type": "Thing", "name": "Authentication" },
+        { "@type": "Thing", "name": "JSON Web Tokens (JWT)" },
+        { "@type": "Thing", "name": "Refresh Token Rotation" },
+        { "@type": "Thing", "name": "Password Hashing with bcrypt and Argon2" },
+        { "@type": "Thing", "name": "httpOnly Cookies and SameSite CSRF Protection" },
+        { "@type": "Thing", "name": "FastAPI OAuth2 and RBAC" }
+      ],
+      "mainEntity": {
+        "@type": "ItemList",
+        "name": "Auth Mastery Curriculum Sections",
+        "numberOfItems": 4,
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Foundational Concepts: Sessions vs JWT, HS256 vs RS256, bcrypt & Argon2",
+            "url": "https://os.pawel.in/auth.html#section-s1"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "Build It From Scratch: Signup, Login, Refresh Rotation, FastAPI & Cookies",
+            "url": "https://os.pawel.in/auth.html#section-s2"
+          },
+          {
+            "@type": "ListItem",
+            "position": 3,
+            "name": "What Breaks It: alg:none, XSS, CSRF, Rate Limiting & Reuse Detection",
+            "url": "https://os.pawel.in/auth.html#section-s3"
+          },
+          {
+            "@type": "ListItem",
+            "position": 4,
+            "name": "Explain It Cold: Architecture, Whiteboarding & Scaling Auth to 1M Users",
+            "url": "https://os.pawel.in/auth.html#section-s4"
+          }
+        ]
+      }
     }
   ]
 }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400..800&amp;display=swap" rel="stylesheet">
 <style>
   :root {
     --type-scale: 1.25;
@@ -459,6 +513,11 @@
 
   .group.all-done { border-color: rgba(119, 215, 248, 0.28); }
 
+  .group-heading {
+    margin: 0;
+    font: inherit;
+  }
+
   .group-header {
     width: 100%;
     border: 0;
@@ -617,8 +676,24 @@
     text-align: center;
   }
 
+  .footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem 1rem;
+    margin-top: 0.35rem;
+  }
+
+  .footer-links a {
+    color: rgba(248, 244, 238, 0.72);
+    text-decoration: none;
+  }
+
+  .footer-links a:hover { color: var(--text); }
+
   @media (pointer: coarse) {
-    .top-link, .group-header, .task, .reset-btn { min-block-size: 44px; }
+    .top-link, .group-header, .task, .reset-btn, .footer-links a { min-block-size: 44px; }
+    .footer-links a { display: inline-flex; align-items: center; }
   }
 
   @media (max-width: 40em) {
@@ -628,7 +703,12 @@
     .overall-progress { width: 100%; min-width: 0; text-align: left; }
     .overall-pct { font-size: calc(1.875rem * var(--type-scale)); }
     .section-range { margin-left: 0; }
-    .group-header { flex-wrap: wrap; }
+    .group-heading {
+    margin: 0;
+    font: inherit;
+  }
+
+  .group-header { flex-wrap: wrap; }
     .mini-bar { width: 100%; order: 4; }
     .group-body { padding: 0.35rem 0.75rem 0.75rem; }
   }
@@ -647,35 +727,37 @@
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="container">
 
-  <nav class="top-links" aria-label="Primary">
-    <a class="top-link" href="./index.html">All Trackers</a>
-    <a class="top-link" href="./interview-questions.html">Interview Questions</a>
-    <a class="top-link" href="./ai-product-engineer.html">AI Engineer Roadmap</a>
-    <a class="top-link" href="./backend.html">Backend Stack</a>
-    <a class="top-link" href="./auth.html" aria-current="page">Auth Mastery</a>
-    <a class="top-link" href="./workout.html">Workout</a>
-  </nav>
+  <header>
+    <nav class="top-links" aria-label="Primary">
+      <a class="top-link" href="/">All Trackers</a>
+      <a class="top-link" href="/interview-questions.html">Interview Questions</a>
+      <a class="top-link" href="/ai-product-engineer.html">AI Engineer Roadmap</a>
+      <a class="top-link" href="/backend.html">Backend Stack</a>
+      <a class="top-link" href="/auth.html" aria-current="page">Auth Mastery</a>
+      <a class="top-link" href="/workout.html">Workout</a>
+    </nav>
 
-  <header class="header">
-    <div class="header-left">
-      <div class="eyebrow">Pawel · Auth Mastery</div>
-      <h1>Auth from <em>Scratch</em><br>Confidence Checklist</h1>
-      <div class="header-sub">
-        understand it · build it · explain it · know what breaks it
+    <div class="header">
+      <div class="header-left">
+        <div class="eyebrow">Pawel · Auth Mastery</div>
+        <h1>Auth from <em>Scratch</em><br>Confidence Checklist</h1>
+        <div class="header-sub">
+          understand it · build it · explain it · know what breaks it
+        </div>
       </div>
-    </div>
-    <div class="overall-progress">
-      <div class="overall-pct" id="overall-pct">0%</div>
-      <div class="overall-label">mastered</div>
-      <div class="overall-bar"><div class="overall-bar-fill" id="overall-fill"></div></div>
+      <div class="overall-progress">
+        <div class="overall-pct" id="overall-pct">0%</div>
+        <div class="overall-label">mastered</div>
+        <div class="overall-bar"><div class="overall-bar-fill" id="overall-fill"></div></div>
+      </div>
     </div>
   </header>
 
-  <main id="main-content">
-    <section class="intro-card" aria-labelledby="auth-overview-title">
-      <div class="intro-title" id="auth-overview-title">Authentication &amp; API Security Roadmap Overview</div>
+  <main id="main-content" tabindex="-1">
+    <section class="intro-card">
+      <h2 class="intro-title" id="auth-overview-title">Authentication &amp; API Security Roadmap Overview</h2>
       <p class="intro-copy">Master web authentication from first principles: compare stateful sessions with stateless JWTs (HS256/RS256, exp/iat/sub/jti claims), implement bcrypt or Argon2 password hashing with constant-time comparison, build refresh token rotation with httpOnly SameSite cookies, protect FastAPI routes with RBAC, and defend against alg:none, XSS, CSRF, and token-reuse attacks.</p>
-      <div class="tech-pills" aria-label="Authentication technologies and topics">
+      <div class="tech-pills">
         <span class="tech-pill">JWT (HS256 / RS256)</span>
         <span class="tech-pill">bcrypt &amp; Argon2</span>
         <span class="tech-pill">Refresh Token Rotation</span>
@@ -685,7 +767,7 @@
       </div>
     </section>
 
-    <div class="confidence-banner" id="confidence-banner">
+    <div class="confidence-banner" id="confidence-banner" role="status" aria-live="polite">
       ◆ You can confidently say you know auth and can implement it from scratch.
     </div>
 
@@ -701,18 +783,25 @@
     <div id="checklist">
       <noscript>
         <section class="intro-card">
-          <div class="intro-title">Authentication Curriculum Sections</div>
+          <h2 class="intro-title">Authentication Curriculum Sections</h2>
           <p class="intro-copy">Section 01 covers stateful sessions vs stateless JWTs, JWT structure, and bcrypt/Argon2 password hashing. Section 02 builds signup, login, refresh token rotation, FastAPI get_current_user, and httpOnly cookie storage. Section 03 examines alg:none attacks, log leakage, XSS/CSRF, rate limiting, and compromised refresh tokens. Section 04 practices scaling auth to 1M users in system design interviews.</p>
         </section>
       </noscript>
     </div>
 
-    <button type="button" class="reset-btn" onclick="resetAll()">↺ reset all</button>
+    <button type="button" class="reset-btn" id="reset-all-btn">↺ reset all</button>
   </main>
 
-  <div class="footer">
-    done = you built it, explained it out loud, and know what breaks it · not "I read about it"
-  </div>
+  <footer class="footer">
+    <div>done = you built it, explained it out loud, and know what breaks it · not "I read about it"</div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="/">Hub</a>
+      <a href="/interview-questions.html">Interview Questions</a>
+      <a href="/ai-product-engineer.html">AI Engineer</a>
+      <a href="/backend.html">Backend Stack</a>
+      <a href="/workout.html">Workout</a>
+    </nav>
+  </footer>
 
 </div>
 <script>
@@ -939,7 +1028,7 @@ function render() {
         const ic = !!checked[t.id];
         const b = t.badge ? `<span class="badge badge-${t.badge}">${t.badge}</span>` : '';
         const note = t.note ? `<span class="task-note">${t.note}</span>` : '';
-        return `<button type="button" class="task ${ic ? 'checked' : ''}" data-task-id="${t.id}" aria-pressed="${ic}" onclick="toggle('${t.id}')">
+        return `<button type="button" class="task ${ic ? 'checked' : ''}" data-task-id="${t.id}" aria-pressed="${ic}">
           <span class="task-cb" aria-hidden="true"></span>
           <span class="task-content">
             <span class="task-text">${t.text}</span>
@@ -950,17 +1039,17 @@ function render() {
       }).join('');
 
       return `<div class="group ${allDone ? 'all-done' : ''} ${isOpen ? 'open' : ''}">
-        <button type="button" class="group-header" data-group-id="${group.id}" aria-expanded="${isOpen}" onclick="toggleGroup('${group.id}')">
-          <h3 class="group-title">${group.title}</h3>
+        <h3 class="group-heading"><button type="button" class="group-header" data-group-id="${group.id}" aria-expanded="${isOpen}">
+          <span class="group-title">${group.title}</span>
           <span class="mini-bar" aria-hidden="true"><span class="mini-fill" style="width:${gPct}%;display:block"></span></span>
           <span class="group-stats">${gDone}/${gIds.length}</span>
           <span class="group-chevron" aria-hidden="true">▼</span>
-        </button>
+        </button></h3>
         <div class="group-body">${tasksHtml}</div>
       </div>`;
     }).join('');
 
-    return `<section class="section" id="section-${sec.id}" aria-labelledby="section-title-${sec.id}">
+    return `<section class="section" id="section-${sec.id}">
       <div class="section-header">
         <span class="section-num">SECTION ${sec.num}</span>
         <h2 class="section-title" id="section-title-${sec.id}">${sec.title}</h2>
@@ -972,6 +1061,19 @@ function render() {
     </section>`;
   }).join('');
 }
+
+document.getElementById('checklist').addEventListener('click', (event) => {
+  const taskBtn = event.target.closest('[data-task-id]');
+  if (taskBtn) {
+    toggle(taskBtn.dataset.taskId);
+    return;
+  }
+  const groupBtn = event.target.closest('[data-group-id]');
+  if (groupBtn) {
+    toggleGroup(groupBtn.dataset.groupId);
+  }
+});
+document.getElementById('reset-all-btn').addEventListener('click', resetAll);
 
 load();
 render();
