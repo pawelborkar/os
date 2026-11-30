@@ -1,0 +1,145 @@
+import { describe, expect, it } from 'vitest';
+import {
+	applyCardReview,
+	createNewSrsCard,
+	isCardDue,
+	isCardLeech,
+	previewCardRatings,
+	Rating,
+	sortDueCards
+} from '$lib/srs/fsrs';
+import { deserializeFsrsCard, serializeFsrsCard } from '$lib/db/dexie';
+import {
+	allQuestions,
+	buildStarterDeckCandidates,
+	modules,
+	progressKey
+} from '$lib/data/interviewQuestions';
+import {
+	buildAnkiTsvExport,
+	buildNotesMarkdownExport,
+	isValidSnapshot
+} from '$lib/sync/backup';
+
+describe('FSRS Spaced Repetition Engine', () => {
+	const baseInput = {
+		key: 'lp-gil',
+		page: 'interview-questions',
+		category: 'python',
+		title: 'GIL, threads, multiprocessing and asyncio',
+		front: 'Compare threading, multiprocessing, and asyncio under CPython GIL.',
+		back: 'GIL limits one thread to executing Python bytecode at a time.'
+	};
+
+	it('creates a new card immediately due with 4 rating previews', () => {
+		const now = new Date('2026-11-30T10:00:00Z');
+		const card = createNewSrsCard(baseInput, now);
+		expect(isCardDue(card, now)).toBe(true);
+		expect(isCardLeech(card)).toBe(false);
+
+		const previews = previewCardRatings(card, now);
+		expect(previews).toHaveLength(4);
+		expect(previews.map((p) => p.label)).toEqual(['Again', 'Hard', 'Good', 'Easy']);
+		expect(previews[0].intervalText).toBeTruthy();
+	});
+
+	it('advances card due date and logs review on Good rating', () => {
+		const now = new Date('2026-11-30T10:00:00Z');
+		const card = createNewSrsCard(baseInput, now);
+		const { updatedCard, revlog } = applyCardReview(card, Rating.Good, now);
+
+		expect(updatedCard.card.reps).toBe(1);
+		expect(new Date(updatedCard.card.due).getTime()).toBeGreaterThan(now.getTime());
+		expect(revlog.rating).toBe(Rating.Good);
+		expect(revlog.key).toBe('lp-gil');
+	});
+
+	it('detects leech when lapses reach 3 and serializes/deserializes cleanly', () => {
+		const now = new Date('2026-11-30T10:00:00Z');
+		const card = createNewSrsCard(baseInput, now);
+		card.card.lapses = 3;
+		expect(isCardLeech(card)).toBe(true);
+
+		const roundTripped = serializeFsrsCard(deserializeFsrsCard(card.card));
+		expect(roundTripped.due).toBe(card.card.due);
+		expect(roundTripped.lapses).toBe(3);
+	});
+
+	it('sorts reviewed/overdue cards ahead of brand-new cards', () => {
+		const now = new Date('2026-11-30T10:00:00Z');
+		const newCard = createNewSrsCard({ ...baseInput, key: 'new-1' }, now);
+		const reviewedBase = createNewSrsCard({ ...baseInput, key: 'rev-1' }, new Date('2026-11-01T10:00:00Z'));
+		const { updatedCard } = applyCardReview(reviewedBase, Rating.Good, new Date('2026-11-01T10:00:00Z'));
+		updatedCard.card.due = new Date('2026-11-29T10:00:00Z').toISOString();
+
+		const sorted = sortDueCards([newCard, updatedCard], now);
+		expect(sorted.map((c) => c.key)).toEqual(['rev-1', 'new-1']);
+	});
+});
+
+describe('Interview Questions Dataset & 80/20 Long-Term Expansion', () => {
+	it('contains all 67 modules and 773 items with unique question IDs', () => {
+		expect(modules.length).toBe(67);
+		expect(allQuestions.length).toBe(773);
+
+		const ids = allQuestions.map((q) => q.id);
+		expect(new Set(ids).size).toBe(ids.length);
+
+		const longTerm = allQuestions.filter((q) => q.track === 'long');
+		expect(longTerm.length).toBe(95);
+	});
+
+	it('produces deduplicated 80/20 starter deck candidates with lc:<slug> keys', () => {
+		const candidates = buildStarterDeckCandidates();
+		expect(candidates.length).toBeGreaterThan(50);
+		const keys = candidates.map((c) => c.key);
+		expect(new Set(keys).size).toBe(keys.length);
+		expect(progressKey({ id: 'mp-two-sum', slug: 'two-sum' })).toBe('lc:two-sum');
+	});
+});
+
+describe('Backup, Markdown & Anki TSV Exports', () => {
+	it('validates snapshot structure and generates Markdown & Anki TSV exports', () => {
+		const now = Date.now();
+		const note = {
+			key: 'item:lp-gil',
+			scope: 'item' as const,
+			page: 'interview-questions',
+			title: 'GIL vs asyncio',
+			markdown: 'Use `asyncio` for I/O, `multiprocessing` for CPU.',
+			tags: ['asked'],
+			createdAt: now,
+			updatedAt: now
+		};
+		const card = createNewSrsCard({
+			key: 'lp-gil',
+			page: 'interview-questions',
+			category: 'python',
+			title: 'GIL vs asyncio',
+			front: 'Compare GIL and asyncio',
+			back: 'GIL serializes Python bytecode per process.',
+			priority: 'P0'
+		});
+
+		const md = buildNotesMarkdownExport([note]);
+		expect(md).toContain('## interview-questions');
+		expect(md).toContain('### GIL vs asyncio');
+		expect(md).toContain('#asked');
+
+		const tsv = buildAnkiTsvExport([card], new Map([[note.key, note]]));
+		expect(tsv).toContain('GIL vs asyncio');
+		expect(tsv).toContain('<b>My Notes:</b>');
+
+		expect(
+			isValidSnapshot({
+				version: 2,
+				exportedAt: now,
+				localStorage: {},
+				notes: [note],
+				cards: [card],
+				revlogs: []
+			})
+		).toBe(true);
+		expect(isValidSnapshot({ version: 1 })).toBe(false);
+	});
+});

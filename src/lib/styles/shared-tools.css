@@ -1,0 +1,341 @@
+/* Shared styles for Notes Editor, FSRS Review Dialog, and Backup/Gist Sync Dialog */
+.os-tool-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.os-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.os-pill-btn:hover {
+  border-color: rgba(127, 215, 248, 0.55);
+  background: rgba(127, 215, 248, 0.1);
+}
+
+.os-pill-btn--accent {
+  border-color: rgba(200, 241, 53, 0.45);
+  background: rgba(200, 241, 53, 0.12);
+  color: #e6ff92;
+}
+
+.os-pill-btn--accent:hover {
+  background: rgba(200, 241, 53, 0.2);
+}
+
+.os-badge-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 1.25rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.25);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+/* Native <dialog> modal rules per modern-web-guidance */
+dialog.os-dialog {
+  margin: auto;
+  width: min(44rem, calc(100vw - 1.5rem));
+  max-height: min(88dvh, 48rem);
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: #12151f;
+  color: #f4f5f7;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+  overflow: hidden;
+}
+
+dialog.os-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+dialog.os-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.os-dialog::backdrop {
+  background: rgba(5, 7, 12, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.os-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.os-dialog-head h1 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.os-dialog-body {
+  padding: 1.15rem 1.25rem;
+  overflow-y: auto;
+  flex: 1 1 auto;
+  display: grid;
+  gap: 1rem;
+}
+
+.os-dialog-close {
+  min-inline-size: 2.25rem;
+  min-block-size: 2.25rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.os-dialog-close:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* Note Editor */
+.os-note-box {
+  margin-top: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  padding: 0.75rem;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.os-note-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.os-note-title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+.os-note-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.os-note-btn {
+  min-block-size: 1.85rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.os-note-btn[aria-pressed="true"] {
+  border-color: rgba(59, 130, 246, 0.65);
+  background: rgba(59, 130, 246, 0.2);
+}
+
+.os-note-textarea {
+  width: 100%;
+  min-height: 5.5rem;
+  resize: vertical;
+  padding: 0.6rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(10, 12, 18, 0.75);
+  color: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.os-note-textarea:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.os-note-preview {
+  padding: 0.5rem 0.65rem;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+
+.os-note-preview :first-child { margin-top: 0; }
+.os-note-preview :last-child { margin-bottom: 0; }
+.os-note-preview pre {
+  padding: 0.6rem;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow-x: auto;
+}
+.os-note-preview code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8em;
+}
+
+.os-note-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.os-tag-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.os-chip {
+  min-block-size: 1.65rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+
+.os-chip[aria-pressed="true"] {
+  border-color: rgba(200, 241, 53, 0.6);
+  background: rgba(200, 241, 53, 0.16);
+}
+
+/* FSRS Flashcard modal */
+.os-srs-card {
+  padding: 1rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.os-srs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  opacity: 0.78;
+}
+
+.os-srs-ratings {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.os-rate-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-block-size: 3.1rem;
+  padding: 0.5rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.os-rate-btn:hover { background: rgba(255, 255, 255, 0.12); }
+.os-rate-btn[data-grade="1"] { border-color: rgba(248, 113, 113, 0.5); }
+.os-rate-btn[data-grade="2"] { border-color: rgba(251, 191, 36, 0.5); }
+.os-rate-btn[data-grade="3"] { border-color: rgba(74, 222, 128, 0.5); }
+.os-rate-btn[data-grade="4"] { border-color: rgba(96, 165, 250, 0.5); }
+
+.os-rate-ivl { font-size: 0.72rem; opacity: 0.75; }
+
+.os-leech-banner {
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.1);
+  font-size: 0.82rem;
+}
+
+.os-sync-section {
+  padding: 0.9rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.os-sync-section h2 {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+.os-input {
+  width: 100%;
+  min-block-size: 2.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.35);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 560px) {
+  .os-srs-ratings {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (pointer: coarse) {
+  .os-pill-btn, .os-dialog-close, .os-note-btn {
+    min-block-size: 44px;
+  }
+}

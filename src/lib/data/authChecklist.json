@@ -1,0 +1,365 @@
+[
+  {
+    "id": "s1",
+    "num": "01",
+    "title": "Foundational Concepts",
+    "range": "understand before building",
+    "summary": "Cover the tradeoffs behind sessions versus JWT, how token signatures really work, and why modern password hashing choices matter for real systems.",
+    "groups": [
+      {
+        "id": "g1",
+        "title": "Stateless vs stateful auth — the core tradeoff",
+        "tasks": [
+          {
+            "id": "t1",
+            "text": "Explain why sessions (stateful) are simpler to revoke but don't scale horizontally",
+            "badge": "explain"
+          },
+          {
+            "id": "t2",
+            "text": "Explain why JWTs (stateless) scale easily but can't be truly revoked without extra infrastructure",
+            "badge": "explain"
+          },
+          {
+            "id": "t3",
+            "text": "Know when you'd choose sessions over JWT — e.g. banking apps, anything requiring instant revocation",
+            "badge": "understand"
+          }
+        ]
+      },
+      {
+        "id": "g2",
+        "title": "How JWT actually works — not the tutorial version",
+        "tasks": [
+          {
+            "id": "t4",
+            "text": "Decode a JWT by hand — understand header.payload.signature, what each part contains",
+            "badge": "build",
+            "note": "Go to jwt.io, decode a token, read every field"
+          },
+          {
+            "id": "t5",
+            "text": "Understand what the signature proves — and what it doesn't (it proves the token wasn't tampered with, not that the user is valid)",
+            "badge": "understand"
+          },
+          {
+            "id": "t6",
+            "text": "Know the difference between signing (HS256 symmetric) vs verifying (RS256 asymmetric) and when each is used",
+            "badge": "explain"
+          },
+          {
+            "id": "t7",
+            "text": "Understand why you never put sensitive data in the payload — it's base64, not encrypted",
+            "badge": "danger"
+          },
+          {
+            "id": "t8",
+            "text": "Explain what exp, iat, sub, jti claims mean and why each exists",
+            "badge": "explain"
+          }
+        ]
+      },
+      {
+        "id": "g3",
+        "title": "Password hashing — fundamentals",
+        "tasks": [
+          {
+            "id": "t9",
+            "text": "Understand why MD5/SHA1 are wrong for passwords — speed is the enemy",
+            "badge": "understand"
+          },
+          {
+            "id": "t10",
+            "text": "Know what bcrypt/argon2 do differently — adaptive cost factor, salting built in",
+            "badge": "understand"
+          },
+          {
+            "id": "t11",
+            "text": "Know why you never store plaintext or reversible encrypted passwords",
+            "badge": "danger"
+          },
+          {
+            "id": "t12",
+            "text": "Explain what a timing attack is and why constant-time comparison matters",
+            "badge": "explain"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "s2",
+    "num": "02",
+    "title": "Build It From Scratch",
+    "range": "no copy-paste allowed",
+    "summary": "Implement signup, login, refresh rotation, protected routes, and safer frontend token storage so the auth flow works end to end without tutorial magic.",
+    "groups": [
+      {
+        "id": "g4",
+        "title": "Password auth — signup + login",
+        "tasks": [
+          {
+            "id": "t13",
+            "text": "Implement signup: validate input, hash password with passlib/bcrypt, store user",
+            "badge": "build"
+          },
+          {
+            "id": "t14",
+            "text": "Implement login: fetch user, verify password with constant-time compare, return token",
+            "badge": "build"
+          },
+          {
+            "id": "t15",
+            "text": "Reject weak passwords, duplicate emails — with meaningful error messages",
+            "badge": "build"
+          },
+          {
+            "id": "t16",
+            "text": "Never return the hashed password in any API response",
+            "badge": "danger"
+          }
+        ]
+      },
+      {
+        "id": "g5",
+        "title": "Access token + refresh token flow",
+        "tasks": [
+          {
+            "id": "t17",
+            "text": "Issue short-lived access token (15min) and long-lived refresh token (7–30 days) on login",
+            "badge": "build"
+          },
+          {
+            "id": "t18",
+            "text": "Implement /auth/refresh endpoint — validates refresh token, issues new access token",
+            "badge": "build"
+          },
+          {
+            "id": "t19",
+            "text": "Store refresh tokens in the DB (not just stateless) so they can be invalidated",
+            "badge": "build",
+            "note": "This is the critical insight — refresh tokens must be stateful to be revocable"
+          },
+          {
+            "id": "t20",
+            "text": "Implement refresh token rotation — old token invalidated when new one is issued",
+            "badge": "build"
+          },
+          {
+            "id": "t21",
+            "text": "Implement /auth/logout — invalidate the refresh token in DB",
+            "badge": "build"
+          }
+        ]
+      },
+      {
+        "id": "g6",
+        "title": "Protected routes + current user dep",
+        "tasks": [
+          {
+            "id": "t22",
+            "text": "Implement get_current_user FastAPI dependency — extracts + validates JWT from Authorization header",
+            "badge": "build"
+          },
+          {
+            "id": "t23",
+            "text": "Handle token expiry, malformed token, missing token — each with the right HTTP status code",
+            "badge": "build",
+            "note": "401 Unauthorized vs 403 Forbidden — know the difference"
+          },
+          {
+            "id": "t24",
+            "text": "Implement role-based access: admin vs regular user, using the same dep pattern",
+            "badge": "build"
+          },
+          {
+            "id": "t25",
+            "text": "Make a protected route that returns the current user's data — not any user's data",
+            "badge": "build"
+          }
+        ]
+      },
+      {
+        "id": "g7",
+        "title": "Token storage on the frontend",
+        "tasks": [
+          {
+            "id": "t26",
+            "text": "Understand why storing JWTs in localStorage is an XSS risk",
+            "badge": "understand"
+          },
+          {
+            "id": "t27",
+            "text": "Understand why httpOnly cookies are safer for refresh tokens — JS can't read them",
+            "badge": "understand"
+          },
+          {
+            "id": "t28",
+            "text": "Implement refresh token as httpOnly cookie in FastAPI response",
+            "badge": "build"
+          },
+          {
+            "id": "t29",
+            "text": "Understand CSRF risk introduced by cookies and how SameSite=Strict/Lax mitigates it",
+            "badge": "understand"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "s3",
+    "num": "03",
+    "title": "What Breaks It",
+    "range": "the interview goes here",
+    "summary": "Study the attacks, implementation bugs, and production edge cases that separate a demo auth system from a secure one.",
+    "groups": [
+      {
+        "id": "g8",
+        "title": "JWT-specific failure modes",
+        "tasks": [
+          {
+            "id": "t30",
+            "text": "The \"alg:none\" attack — why you must explicitly specify allowed algorithms",
+            "badge": "danger"
+          },
+          {
+            "id": "t31",
+            "text": "Token leakage via logs — access tokens in server logs is a real production incident",
+            "badge": "danger"
+          },
+          {
+            "id": "t32",
+            "text": "What happens if your JWT secret leaks — every token ever issued is compromised",
+            "badge": "danger"
+          },
+          {
+            "id": "t33",
+            "text": "Why you can't revoke an access token mid-flight — and what the mitigations are (short expiry, blocklist, opaque tokens)",
+            "badge": "explain"
+          }
+        ]
+      },
+      {
+        "id": "g9",
+        "title": "Common implementation mistakes",
+        "tasks": [
+          {
+            "id": "t34",
+            "text": "Not validating the token's exp claim — trusting an expired token",
+            "badge": "danger"
+          },
+          {
+            "id": "t35",
+            "text": "Using the same secret for access and refresh tokens",
+            "badge": "danger"
+          },
+          {
+            "id": "t36",
+            "text": "Returning 200 OK when auth fails — leaking info through status codes",
+            "badge": "danger"
+          },
+          {
+            "id": "t37",
+            "text": "Not rate limiting login endpoint — brute force trivially possible",
+            "badge": "danger"
+          },
+          {
+            "id": "t38",
+            "text": "Storing refresh tokens in localStorage — negates the security benefit",
+            "badge": "danger"
+          }
+        ]
+      },
+      {
+        "id": "g10",
+        "title": "Production edge cases",
+        "tasks": [
+          {
+            "id": "t39",
+            "text": "How do you handle \"logout from all devices\"? — invalidate all refresh tokens for that user_id",
+            "badge": "explain"
+          },
+          {
+            "id": "t40",
+            "text": "How do you handle password reset securely? — time-limited signed token, single-use, invalidates existing sessions",
+            "badge": "explain"
+          },
+          {
+            "id": "t41",
+            "text": "How do you handle token refresh race conditions? — two tabs refreshing simultaneously",
+            "badge": "explain",
+            "note": "Answer: refresh token rotation with a small reuse grace window, or locking"
+          },
+          {
+            "id": "t42",
+            "text": "How does your auth handle a compromised refresh token? — detection via reuse (if already rotated, someone has the old one)",
+            "badge": "explain"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "s4",
+    "num": "04",
+    "title": "Explain It Cold",
+    "range": "the real confidence test",
+    "summary": "Pressure-test the system by explaining the architecture, tradeoffs, and scaling decisions without notes or references.",
+    "groups": [
+      {
+        "id": "g11",
+        "title": "Verbal explanation without reference",
+        "tasks": [
+          {
+            "id": "t43",
+            "text": "Explain the full login → access token → refresh → logout flow to me like I'm a junior dev",
+            "badge": "explain",
+            "note": "Do this out loud or written — if you stumble, that's the gap to close"
+          },
+          {
+            "id": "t44",
+            "text": "Explain why refresh tokens are stored in DB but access tokens are not",
+            "badge": "explain"
+          },
+          {
+            "id": "t45",
+            "text": "Explain the difference between authentication and authorization — and where JWT handles each",
+            "badge": "explain"
+          },
+          {
+            "id": "t46",
+            "text": "Draw the auth flow on a whiteboard (or paper) — client, server, DB — with arrows",
+            "badge": "explain"
+          }
+        ]
+      },
+      {
+        "id": "g12",
+        "title": "Interview pressure questions — answer these without thinking",
+        "tasks": [
+          {
+            "id": "t47",
+            "text": "\"Why not just use sessions?\" — answer with tradeoffs, not a dismissal",
+            "badge": "explain"
+          },
+          {
+            "id": "t48",
+            "text": "\"How would you implement remember me?\" — persistent refresh token with longer expiry",
+            "badge": "explain"
+          },
+          {
+            "id": "t49",
+            "text": "\"How would you scale your auth to 1M users?\" — stateless access tokens, replicated DB for refresh tokens, Redis blocklist if needed",
+            "badge": "explain"
+          },
+          {
+            "id": "t50",
+            "text": "\"What's the first thing you'd add to your current auth implementation in production?\" — rate limiting, refresh token rotation, audit log",
+            "badge": "explain"
+          }
+        ]
+      }
+    ]
+  }
+]

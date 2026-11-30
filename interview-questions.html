@@ -206,6 +206,7 @@
     }
     
     .cr-window {
+      position: relative;
       display: flex;
       width: min(1440px, 100%);
       height: min(930px, calc(100svh - 64px));
@@ -221,21 +222,33 @@
     
     .cr-sidebar {
       display: flex; flex-direction: column; flex: 0 0 var(--cr-sidebar-w); min-width: 0;
-      position: sticky; top: 0; max-height: 100%;
-      overflow-y: auto; overflow-x: hidden;
-      scrollbar-width: thin; scrollbar-color: rgba(161, 161, 170, 0.25) transparent;
+      position: sticky; top: 0; max-height: 100%; padding-top: 44px;
+      overflow: hidden;
       background: var(--cr-sidebar);
       border-right: 1px solid var(--cr-border);
       transition: margin-inline-start 240ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200ms ease, visibility 240ms ease, border-color 200ms ease;
     }
-    .cr-sidebar::-webkit-scrollbar { width: 5px; }
-    .cr-sidebar::-webkit-scrollbar-track { background: transparent; }
-    .cr-sidebar::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
-    .cr-sidebar:hover::-webkit-scrollbar-thumb,
-    .cr-sidebar:focus-within::-webkit-scrollbar-thumb { background: rgba(161, 161, 170, 0.3); }
+    .cr-sidebar-scroll {
+      display: flex; flex-direction: column; flex: 1; min-height: 0;
+      overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
+      scrollbar-width: thin; scrollbar-color: rgba(161, 161, 170, 0.25) transparent;
+    }
+    .cr-sidebar-scroll::-webkit-scrollbar { width: 5px; }
+    .cr-sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
+    .cr-sidebar-scroll::-webkit-scrollbar-thumb { background: transparent; border-radius: 999px; }
+    .cr-sidebar:hover .cr-sidebar-scroll::-webkit-scrollbar-thumb,
+    .cr-sidebar:focus-within .cr-sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(161, 161, 170, 0.3); }
     
-    /* macOS Window Controls */
-    .cr-chrome { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 20px; flex-shrink: 0; }
+    /* macOS Window Controls & Sidebar Toggle */
+    .cr-chrome {
+      position: absolute; top: 0; inset-inline-start: 0; z-index: 4;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      width: var(--cr-sidebar-w); min-width: max-content; height: 44px; padding: 0 10px 0 20px;
+      border: 1px solid transparent; border-top-width: 0; border-inline-start-width: 0;
+      border-bottom-right-radius: 14px;
+      transition: width 240ms cubic-bezier(0.4, 0, 0.2, 1), background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+    }
+    .cr-dots { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .cr-dot { display: block; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.1); }
     .cr-dot--red { background: #ff5f57; } .cr-dot--yellow { background: #febc2e; } .cr-dot--green { background: #28c840; }
     
@@ -296,10 +309,8 @@
     .cr-breadcrumb span { color: var(--cr-secondary); }
     .cr-menu {
       display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-      border: 1px solid var(--cr-border); background: var(--cr-elevated);
-      box-shadow: 0 2px 5px rgba(0,0,0,0.05), var(--cr-glass-inset);
     }
-    .cr-menu[aria-expanded="true"] svg { transform: none; }
+    .cr-icon-btn.cr-menu[aria-expanded="true"] svg { transform: none; }
     .cr-toolbar-divider { width: 1px; height: 20px; background: var(--cr-border); }
     
     .cr-theme-toggle { display: flex; align-items: center; padding: 4px; border: 1px solid var(--cr-border); background: var(--cr-input); border-radius: 10px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.05); }
@@ -594,7 +605,7 @@
     
     /* Layouts and Responsiveness */
     .cr-app[data-layout="embedded"] { display: block; padding: 0; min-height: 0; background: transparent; overflow: visible; }
-    .cr-app[data-layout="embedded"] .cr-wallpaper, .cr-app[data-layout="embedded"] .cr-sidebar, .cr-app[data-layout="embedded"] .cr-toolbar, .cr-app[data-layout="embedded"] .cr-scrim, .cr-app[data-layout="embedded"] .cr-menu { display: none !important; }
+    .cr-app[data-layout="embedded"] .cr-wallpaper, .cr-app[data-layout="embedded"] .cr-sidebar, .cr-app[data-layout="embedded"] .cr-chrome, .cr-app[data-layout="embedded"] .cr-toolbar, .cr-app[data-layout="embedded"] .cr-scrim, .cr-app[data-layout="embedded"] .cr-menu { display: none !important; }
     .cr-app[data-layout="embedded"] .cr-window { display: block; width: 100%; height: auto; min-height: 0; box-shadow: none; border: 0; background: transparent; backdrop-filter: none; border-radius: 0; overflow: visible; }
     .cr-app[data-layout="embedded"] .cr-main { display: block; background: transparent; }
     .cr-app[data-layout="embedded"] .cr-scroll { overflow: visible; }
@@ -617,6 +628,17 @@
         pointer-events: none;
         border-right-color: transparent;
       }
+      .cr-app[data-sidebar-collapsed="true"] .cr-chrome {
+        width: 122px;
+        background: var(--cr-sidebar);
+        backdrop-filter: blur(20px) saturate(160%);
+        -webkit-backdrop-filter: blur(20px) saturate(160%);
+        border-color: var(--cr-border);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.08), var(--cr-glass-inset);
+      }
+    }
+    @media (min-width: 769px) and (max-width: 1400px) {
+      .cr-app[data-sidebar-collapsed="true"] .cr-content { padding-top: 56px; }
     }
     @media (max-width: 1100px) {
       .cr-app { --cr-sidebar-w: 220px; }
@@ -625,16 +647,18 @@
     }
     @media (max-width: 768px) {
       .cr-app { padding: 0; }
-      .cr-window { height: 100svh; height: 100dvh; min-height: 0; width: 100%; border: 0; border-radius: 0; }
-      .cr-sidebar { position: absolute; left: 0; top: 0; bottom: 0; z-index: 6; width: min(300px, 85vw); transform: translateX(-105%); pointer-events: none; transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 16px 0 40px rgba(0,0,0,0.2); padding-bottom: env(safe-area-inset-bottom, 0px); }
+      .cr-window { flex-direction: column; height: 100svh; height: 100dvh; min-height: 0; width: 100%; border: 0; border-radius: 0; }
+      .cr-chrome { position: static; width: 100%; min-width: 0; height: auto; padding: 10px 14px 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+      .cr-dots { display: none; }
+      .cr-sidebar { position: absolute; left: 0; top: 0; bottom: 0; z-index: 6; width: min(300px, 85vw); padding-top: 12px; transform: translateX(-105%); pointer-events: none; transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1); box-shadow: 16px 0 40px rgba(0,0,0,0.2); padding-bottom: env(safe-area-inset-bottom, 0px); }
       .cr-app[data-sidebar-open="true"] .cr-sidebar { transform: translateX(0); pointer-events: auto; }
       .cr-icon-btn.cr-sidebar-close { display: inline-flex; align-items: center; justify-content: center; }
       .cr-scrim { position: absolute; z-index: 5; inset: 0; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); }
       .cr-app[data-sidebar-open="true"] .cr-scrim { display: block; }
-      .cr-menu { display: inline-flex !important; }
+      .cr-menu { display: inline-flex !important; border: 1px solid var(--cr-border); background: var(--cr-elevated); box-shadow: 0 2px 5px rgba(0,0,0,0.05), var(--cr-glass-inset); }
       .cr-toolbar { padding: 0 16px; }
       .cr-toolbar-left { gap: 10px; }
-      .cr-content { padding: 24px 18px max(48px, env(safe-area-inset-bottom, 0px)); }
+      .cr-content { padding: 10px 18px max(48px, env(safe-area-inset-bottom, 0px)); }
       .cr-heading-row { flex-wrap: wrap; gap: 12px; }
       .cr-heading-row .cr-btn { margin-top: 0; }
       .cr-tracks-line { flex-wrap: wrap; align-items: flex-start; gap: 12px; }
@@ -649,7 +673,8 @@
       .cr-stat-number { font-size: 19px; }
       .cr-stat-label { font-size: 10.5px; white-space: normal; }
       .cr-h1 { font-size: 26px; }
-      .cr-content { padding: 20px 14px max(44px, env(safe-area-inset-bottom, 0px)); }
+      .cr-chrome { padding: 8px 10px 0; }
+      .cr-content { padding: 8px 14px max(44px, env(safe-area-inset-bottom, 0px)); }
       .cr-toolbar { padding: 0 12px; }
       .cr-toolbar-right { gap: 6px; }
       .cr-toolbar-right .cr-btn { font-size: 0; min-width: 40px; min-height: 40px; padding: 0; }
@@ -673,7 +698,7 @@
       .cr-toast { left: 12px; right: 12px; bottom: max(14px, env(safe-area-inset-bottom, 0px)); }
     }
     @media (prefers-reduced-transparency: reduce) {
-      .cr-app .cr-glass, .cr-app .cr-window, .cr-app .cr-sidebar, .cr-app .cr-toolbar, .cr-app .cr-toast { backdrop-filter: none; -webkit-backdrop-filter: none; }
+      .cr-app .cr-glass, .cr-app .cr-window, .cr-app .cr-sidebar, .cr-app .cr-chrome, .cr-app .cr-toolbar, .cr-app .cr-toast { backdrop-filter: none; -webkit-backdrop-filter: none; }
       .cr-app[data-theme="dark"] { --cr-surface: #18181b; --cr-sidebar: #09090b; --cr-elevated: #27272a; --cr-input: #000000; }
       .cr-app[data-theme="light"] { --cr-surface: #ffffff; --cr-sidebar: #f8fafc; --cr-elevated: #f1f5f9; --cr-input: #e2e8f0; }
     }
@@ -716,8 +741,12 @@
   <div class="cr-wallpaper" aria-hidden="true"></div>
   
   <div class="cr-window">
+    <div class="cr-chrome" id="cr-chrome">
+      <div class="cr-dots" aria-hidden="true"><span class="cr-dot cr-dot--red"></span><span class="cr-dot cr-dot--yellow"></span><span class="cr-dot cr-dot--green"></span></div>
+      <button class="cr-icon-btn cr-menu" id="cr-menu" type="button" aria-label="Hide sidebar" aria-expanded="true" aria-controls="cr-sidebar"><svg class="cr-ico" aria-hidden="true"><use href="#cr-i-sidebar"/></svg></button>
+    </div>
     <aside class="cr-sidebar" id="cr-sidebar" aria-label="Roadmap navigation">
-      <div class="cr-chrome" aria-hidden="true"><span class="cr-dot cr-dot--red"></span><span class="cr-dot cr-dot--yellow"></span><span class="cr-dot cr-dot--green"></span></div>
+      <div class="cr-sidebar-scroll">
       <div class="cr-brand">
         <div class="cr-brand-logo"><svg class="cr-ico cr-ico--lg"><use href="#cr-i-code"/></svg></div>
         <div class="cr-brand-title">Interview Questions</div>
@@ -755,6 +784,7 @@
       <div class="cr-side-foot">
         <a class="cr-nav-item cr-side-back" href="/"><svg class="cr-ico cr-ico--sm" aria-hidden="true" viewBox="0 0 24 24"><path d="M19 12H5m6 6-6-6 6-6"/></svg> Go back</a>
       </div>
+      </div>
     </aside>
     
     <div class="cr-scrim" id="cr-scrim" aria-hidden="true"></div>
@@ -763,7 +793,7 @@
       <div class="cr-scroll" id="cr-scroll"><div class="cr-content">
         <div class="cr-intro">
           <div class="cr-heading-row">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0"><button class="cr-icon-btn cr-menu" id="cr-menu" type="button" aria-label="Hide sidebar" aria-expanded="true" aria-controls="cr-sidebar"><svg class="cr-ico"><use href="#cr-i-sidebar"/></svg></button><h1 class="cr-h1" id="cr-title" tabindex="-1">JavaScript &amp; React Interviews</h1></div>
+            <h1 class="cr-h1" id="cr-title" tabindex="-1">JavaScript &amp; React Interviews</h1>
             <button type="button" class="cr-btn cr-btn--primary" id="cr-next"><svg class="cr-ico cr-ico--sm"><use href="#cr-i-arrow"/></svg> Practice next</button>
           </div>
         </div>
@@ -3682,6 +3712,7 @@
     root.dataset.sidebarCollapsed = String(!mobile && desktopSidebarCollapsed);
 
     const sidebar = $("#cr-sidebar");
+    const chrome = $("#cr-chrome");
     const main = $(".cr-main");
     const menuBtn = $("#cr-menu");
     if (menuBtn) {
@@ -3699,6 +3730,9 @@
         sidebar.removeAttribute("aria-modal");
         sidebar.setAttribute("aria-label", "Roadmap navigation");
       }
+    }
+    if (chrome) {
+      chrome.inert = Boolean(mobile && mobileSidebarOpen);
     }
     if (main) {
       main.inert = Boolean(mobile && mobileSidebarOpen);

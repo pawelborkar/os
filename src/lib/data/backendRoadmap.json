@@ -1,0 +1,350 @@
+[
+  {
+    "phase": "01",
+    "title": "FastAPI — Production Patterns",
+    "color": "fastapi",
+    "range": "Weeks 1–3",
+    "summary": "Build production instincts around FastAPI app structure, async design, testing, authentication, and deployment basics.",
+    "weeks": [
+      {
+        "id": "w1",
+        "tag": "WK 01",
+        "title": "Project structure + Auth from scratch",
+        "tasks": [
+          {
+            "id": "w1t1",
+            "text": "Build folder structure from scratch: routers/, models/, schemas/, services/, core/"
+          },
+          {
+            "id": "w1t2",
+            "text": "JWT auth: signup, login, token refresh — no library magic, understand every step"
+          },
+          {
+            "id": "w1t3",
+            "text": "Pydantic v2 properly — validators, model_config, computed fields"
+          },
+          {
+            "id": "w1t4",
+            "text": "Environment config with pydantic-settings — no hardcoded secrets anywhere"
+          },
+          {
+            "id": "w1t5",
+            "text": "Auth API running locally, every endpoint tested in Postman/Insomnia",
+            "badge": "output"
+          }
+        ]
+      },
+      {
+        "id": "w2",
+        "tag": "WK 02",
+        "title": "Async FastAPI + dependency injection depth",
+        "tasks": [
+          {
+            "id": "w2t1",
+            "text": "async/await properly — when it matters, when it doesn't, why asyncpg over psycopg2"
+          },
+          {
+            "id": "w2t2",
+            "text": "Dependency injection — reusable deps, DB session injection, current user dep"
+          },
+          {
+            "id": "w2t3",
+            "text": "Custom exception handlers and standardized error response shape"
+          },
+          {
+            "id": "w2t4",
+            "text": "Background tasks — FastAPI BackgroundTasks vs Celery, know the difference"
+          },
+          {
+            "id": "w2t5",
+            "text": "Rebuild URL shortener with these patterns — no SQLite, no tutorial structure",
+            "badge": "output"
+          }
+        ]
+      },
+      {
+        "id": "w3",
+        "tag": "WK 03",
+        "title": "Testing + deployment",
+        "tasks": [
+          {
+            "id": "w3t1",
+            "text": "pytest + httpx async test client — test auth endpoints properly"
+          },
+          {
+            "id": "w3t2",
+            "text": "Fixtures and dependency overrides for clean test isolation"
+          },
+          {
+            "id": "w3t3",
+            "text": "Docker + docker-compose with FastAPI + Postgres in one compose file"
+          },
+          {
+            "id": "w3t4",
+            "text": "Deploy to Railway or Render"
+          },
+          {
+            "id": "w3t5",
+            "text": "URL shortener live on the internet with a basic test suite",
+            "badge": "output"
+          },
+          {
+            "id": "w3t6",
+            "text": "Phase exit: build a production FastAPI backend from a blank file",
+            "badge": "exit"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "phase": "02",
+    "title": "PostgreSQL — SQL First, Then Depth",
+    "color": "postgres",
+    "range": "Weeks 4–7",
+    "summary": "Grow from SQL fluency into schema design, migrations, indexing, query analysis, async sessions, and performance-aware database work.",
+    "weeks": [
+      {
+        "id": "w4",
+        "tag": "WK 04",
+        "title": "Raw SQL fundamentals — deliberate, not osmosis",
+        "tasks": [
+          {
+            "id": "w4t1",
+            "text": "pgexercises.com — work through every section in a real Postgres instance",
+            "badge": "resource"
+          },
+          {
+            "id": "w4t2",
+            "text": "JOINs cold: INNER, LEFT, FULL — write them without reference"
+          },
+          {
+            "id": "w4t3",
+            "text": "GROUP BY, aggregates (COUNT, SUM, AVG), HAVING vs WHERE"
+          },
+          {
+            "id": "w4t4",
+            "text": "Subqueries vs CTEs (WITH clause) — when each is the cleaner choice"
+          },
+          {
+            "id": "w4t5",
+            "text": "Window functions: ROW_NUMBER, RANK, LAG — comes up in interviews"
+          },
+          {
+            "id": "w4t6",
+            "text": "Transactions: BEGIN/COMMIT/ROLLBACK — why they exist, what breaks without them"
+          },
+          {
+            "id": "w4t7",
+            "text": "20+ exercises done, can write any JOIN from scratch without reference",
+            "badge": "output"
+          },
+          {
+            "id": "w4t8",
+            "text": "SQL exit: write a multi-join query with aggregation cold, no reference",
+            "badge": "exit"
+          }
+        ]
+      },
+      {
+        "id": "w5",
+        "tag": "WK 05",
+        "title": "Schema design + SQLAlchemy 2.0",
+        "tasks": [
+          {
+            "id": "w5t1",
+            "text": "SQLAlchemy 2.0 style — mapped_column, relationship(), not old declarative patterns"
+          },
+          {
+            "id": "w5t2",
+            "text": "Alembic migrations properly — autogenerate, upgrade/downgrade, branching"
+          },
+          {
+            "id": "w5t3",
+            "text": "Postgres-specific types: UUID PKs, JSONB columns, arrays, enums"
+          },
+          {
+            "id": "w5t4",
+            "text": "Constraints: unique, check, foreign keys, cascade behavior"
+          },
+          {
+            "id": "w5t5",
+            "text": "Design and migrate a non-trivial schema (3+ related tables) from scratch",
+            "badge": "output"
+          }
+        ]
+      },
+      {
+        "id": "w6",
+        "tag": "WK 06",
+        "title": "Query performance + indexing",
+        "tasks": [
+          {
+            "id": "w6t1",
+            "text": "use-the-index-luke.com — read it this week, best free indexing resource that exists",
+            "badge": "resource"
+          },
+          {
+            "id": "w6t2",
+            "text": "EXPLAIN ANALYZE — read query plans, identify seq scans"
+          },
+          {
+            "id": "w6t3",
+            "text": "Indexing strategy: B-tree, partial indexes, composite indexes, when NOT to index"
+          },
+          {
+            "id": "w6t4",
+            "text": "N+1 query problem — recognize it, fix it with joinedload/selectinload"
+          },
+          {
+            "id": "w6t5",
+            "text": "Raw SQL with SQLAlchemy text() for queries the ORM can't express cleanly"
+          },
+          {
+            "id": "w6t6",
+            "text": "Transactions, isolation levels, handling deadlocks"
+          },
+          {
+            "id": "w6t7",
+            "text": "Optimize a slow query from URL shortener — before/after EXPLAIN side by side",
+            "badge": "output"
+          }
+        ]
+      },
+      {
+        "id": "w7",
+        "tag": "WK 07",
+        "title": "Async Postgres + connection pooling",
+        "tasks": [
+          {
+            "id": "w7t1",
+            "text": "asyncpg driver, SQLAlchemy async session, async_scoped_session"
+          },
+          {
+            "id": "w7t2",
+            "text": "Connection pooling — pool size, overflow, timeout config"
+          },
+          {
+            "id": "w7t3",
+            "text": "Pagination patterns: offset vs cursor-based — know why cursor wins at scale"
+          },
+          {
+            "id": "w7t4",
+            "text": "Full-text search in Postgres (tsvector/tsquery) — no Elasticsearch needed for most apps"
+          },
+          {
+            "id": "w7t5",
+            "text": "Add async DB layer + pagination to the URL shortener API",
+            "badge": "output"
+          },
+          {
+            "id": "w7t6",
+            "text": "Phase exit: can model, migrate, query and optimize a real Postgres schema",
+            "badge": "exit"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "phase": "03",
+    "title": "DevPulse — Integration Project",
+    "color": "devpulse",
+    "range": "Weeks 8–10",
+    "summary": "Turn the skills into a real capstone by shipping an AI-backed developer activity summarizer with backend, frontend, and deployment decisions you can explain.",
+    "weeks": [
+      {
+        "id": "w8",
+        "tag": "WK 08",
+        "title": "Backend complete + data model",
+        "tasks": [
+          {
+            "id": "w8t1",
+            "text": "Design schema yourself first — users, repos, digest_runs, summaries tables"
+          },
+          {
+            "id": "w8t2",
+            "text": "Write Alembic migrations for the full schema"
+          },
+          {
+            "id": "w8t3",
+            "text": "GitHub API integration — fetch commits, PRs, issues per repo"
+          },
+          {
+            "id": "w8t4",
+            "text": "Claude/OpenAI API call — summarize activity into a structured digest"
+          },
+          {
+            "id": "w8t5",
+            "text": "Background task: run digest generation async, store result in DB"
+          },
+          {
+            "id": "w8t6",
+            "text": "POST /repos/{owner}/{repo}/digest returns a saved AI summary",
+            "badge": "output"
+          }
+        ]
+      },
+      {
+        "id": "w9",
+        "tag": "WK 09",
+        "title": "Next.js frontend + auth integration",
+        "tasks": [
+          {
+            "id": "w9t1",
+            "text": "NextAuth or custom JWT flow connecting to FastAPI auth endpoints"
+          },
+          {
+            "id": "w9t2",
+            "text": "Dashboard: add repos, trigger digest, view history"
+          },
+          {
+            "id": "w9t3",
+            "text": "Server components vs client components — make deliberate choices, not random ones"
+          },
+          {
+            "id": "w9t4",
+            "text": "API routes as thin proxy layer if needed for CORS/auth"
+          },
+          {
+            "id": "w9t5",
+            "text": "Full end-to-end flow working in the browser — not just Postman",
+            "badge": "output"
+          }
+        ]
+      },
+      {
+        "id": "w10",
+        "tag": "WK 10",
+        "title": "Polish, deploy, document",
+        "tasks": [
+          {
+            "id": "w10t1",
+            "text": "Error states, loading states, empty states in UI — not just the happy path"
+          },
+          {
+            "id": "w10t2",
+            "text": "Rate limiting on API (slowapi) + input validation hardening"
+          },
+          {
+            "id": "w10t3",
+            "text": "Deploy: FastAPI on Railway, Next.js on Vercel, Postgres on Railway"
+          },
+          {
+            "id": "w10t4",
+            "text": "README with what it does, ASCII architecture diagram, local setup instructions"
+          },
+          {
+            "id": "w10t5",
+            "text": "Can walk through every file in an interview and explain each decision cold"
+          },
+          {
+            "id": "w10t6",
+            "text": "Phase exit: live URL + every architectural decision explainable from memory",
+            "badge": "exit"
+          }
+        ]
+      }
+    ]
+  }
+]

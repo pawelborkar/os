@@ -1,0 +1,389 @@
+{
+  "PHASE_SUMMARIES": {
+    "1": "Establish legitimacy, tighten your LinkedIn and GitHub presence, and get clear on the FastAPI, OAuth2, and LLM API foundations behind DevPulse.",
+    "2": "Build the FastAPI backend core by fetching GitHub activity, creating the Claude/OpenAI summarization flow, adding caching and rate limits, and validating with pytest.",
+    "3": "Ship the user-facing layer by building the React or SvelteKit frontend, deploying the full stack to Railway/Render and Vercel, and publishing proof of work.",
+    "4": "Turn the shipped work into pipeline momentum through targeted startup applications, founder outreach, DSA patterns, system design basics, and mock interviews.",
+    "5": "Stay active during interviews with continued outreach, 2-hour CRUD take-home readiness, Product Hunt launch execution, and strategy iteration."
+  },
+  "DAYS": [
+    {
+      "phase": 1,
+      "phaseTitle": "Foundation & Legitimacy",
+      "phaseGoal": "Week 1 · Days 1–7",
+      "id": 1,
+      "name": "Monday",
+      "num": "Day 1",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 2,
+      "name": "Tuesday",
+      "num": "Day 2",
+      "task": "Register Udyam + Update LinkedIn",
+      "sub": "udyamregistration.gov.in (30 min) · Update LinkedIn headline, add Founder role from 2023 · Pin Clibo + Minit on GitHub with proper READMEs",
+      "tag": "ship"
+    },
+    {
+      "id": 3,
+      "name": "Wednesday",
+      "num": "Day 3",
+      "task": "FastAPI fundamentals — docs only",
+      "sub": "Read fastapi.tiangolo.com: routing, path params, Pydantic models, async. Build a tiny local API (3–4 endpoints) for practice only",
+      "tag": "learn"
+    },
+    {
+      "id": 4,
+      "name": "Thursday",
+      "num": "Day 4",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 5,
+      "name": "Friday",
+      "num": "Day 5",
+      "task": "FastAPI — auth, middleware, env vars",
+      "sub": "Dependency injection, OAuth2 basics, python-dotenv, CORS middleware. Goal: understand how a real app is structured",
+      "tag": "learn"
+    },
+    {
+      "id": 6,
+      "name": "Saturday",
+      "num": "Day 6",
+      "task": "GitHub API + Anthropic/OpenAI API exploration",
+      "sub": "Read GitHub REST API docs · Read Claude API docs · Make first raw API calls in Python using httpx or requests",
+      "tag": "learn"
+    },
+    {
+      "id": 7,
+      "name": "Sunday",
+      "num": "Day 7",
+      "task": "Project setup + architecture planning",
+      "sub": "Initialize DevPulse repo · Plan folder structure, routes, data models · Write README before any code · Set up virtual env",
+      "tag": "build"
+    },
+    {
+      "milestone": "Week 1: Udyam registered · LinkedIn updated · DevPulse repo initialized · FastAPI concepts solid"
+    },
+    {
+      "phase": 2,
+      "phaseTitle": "Build DevPulse Backend",
+      "phaseGoal": "Week 2 · Days 8–14",
+      "id": 8,
+      "name": "Monday",
+      "num": "Day 8",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 9,
+      "name": "Tuesday",
+      "num": "Day 9",
+      "task": "Build GitHub data fetching module",
+      "sub": "Write Python functions to fetch commits, PRs, events · Handle pagination · Store as Pydantic models · Test with your own GitHub",
+      "tag": "build"
+    },
+    {
+      "id": 10,
+      "name": "Wednesday",
+      "num": "Day 10",
+      "task": "Build LLM summarization module",
+      "sub": "Write the prompt that takes GitHub activity JSON and asks Claude/GPT to summarize as a digest · Test different prompts",
+      "tag": "build"
+    },
+    {
+      "id": 11,
+      "name": "Thursday",
+      "num": "Day 11",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 12,
+      "name": "Friday",
+      "num": "Day 12",
+      "task": "Wire up FastAPI routes",
+      "sub": "POST /summarize · GET /health · Proper error handling, status codes, response models · Test with Postman",
+      "tag": "build"
+    },
+    {
+      "id": 13,
+      "name": "Saturday",
+      "num": "Day 13",
+      "task": "Add caching + rate limiting",
+      "sub": "In-memory cache to avoid hammering GitHub API · Basic rate limiting · Clean up code, add docstrings · Write requirements.txt",
+      "tag": "build"
+    },
+    {
+      "id": 14,
+      "name": "Sunday",
+      "num": "Day 14",
+      "task": "Backend complete + local testing",
+      "sub": "Full end-to-end test: input GitHub username → AI digest · Fix all bugs · Write basic pytest tests · Update README",
+      "tag": "build"
+    },
+    {
+      "milestone": "Week 2: Full working FastAPI backend · GitHub data fetching · LLM integration · All tested locally"
+    },
+    {
+      "phase": 3,
+      "phaseTitle": "Frontend + Deploy + Ship",
+      "phaseGoal": "Week 3 · Days 15–21",
+      "id": 15,
+      "name": "Monday",
+      "num": "Day 15",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 16,
+      "name": "Tuesday",
+      "num": "Day 16",
+      "task": "Build simple frontend (SvelteKit or React)",
+      "sub": "Input: GitHub username + date range · Button to fetch digest · Display formatted summary · Functionality over aesthetics",
+      "tag": "build"
+    },
+    {
+      "id": 17,
+      "name": "Wednesday",
+      "num": "Day 17",
+      "task": "Polish UI + connect to backend",
+      "sub": "Loading states, error handling in UI · Make it look clean · Connect frontend to FastAPI · Test full flow end to end",
+      "tag": "build"
+    },
+    {
+      "id": 18,
+      "name": "Thursday",
+      "num": "Day 18",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 19,
+      "name": "Friday",
+      "num": "Day 19",
+      "task": "Deploy backend to Railway/Render",
+      "sub": "Set up Railway or Render · Deploy FastAPI · Set env vars (API keys) · Test live URL · Deploy frontend to Vercel",
+      "tag": "ship"
+    },
+    {
+      "id": 20,
+      "name": "Saturday",
+      "num": "Day 20",
+      "task": "Write about it publicly",
+      "sub": "Post on X/Twitter: \"Built an AI tool that summarizes GitHub activity using FastAPI + Claude. Here's what I learned…\" · Post in r/Python",
+      "tag": "ship"
+    },
+    {
+      "id": 21,
+      "name": "Sunday",
+      "num": "Day 21",
+      "task": "Update CV + portfolio",
+      "sub": "Add DevPulse to CV with metrics · Update LinkedIn featured section · Write 2-line description with live URL",
+      "tag": "ship"
+    },
+    {
+      "milestone": "Week 3: DevPulse live at real URL · Written about publicly · CV updated · Ready to apply"
+    },
+    {
+      "phase": 4,
+      "phaseTitle": "Applications + Interview Prep",
+      "phaseGoal": "Weeks 4–5 · Days 22–35",
+      "id": 22,
+      "name": "Monday",
+      "num": "Day 22",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 23,
+      "name": "Tuesday",
+      "num": "Day 23",
+      "task": "Build target company list",
+      "sub": "Research 20 companies on workatastartup.com + Wellfound · Note founder names, tech stack · Shortlist top 10",
+      "tag": "apply"
+    },
+    {
+      "id": 24,
+      "name": "Wednesday",
+      "num": "Day 24",
+      "task": "DSA prep — arrays, strings, hashmaps",
+      "sub": "3–4 easy LeetCode problems · Focus on understanding patterns not memorizing · Cover ~70% of startup screening rounds",
+      "tag": "prep"
+    },
+    {
+      "id": 25,
+      "name": "Thursday",
+      "num": "Day 25",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 26,
+      "name": "Friday",
+      "num": "Day 26",
+      "task": "Send first 5 cold outreach messages",
+      "sub": "DM founders/CTOs on X or LinkedIn · Short, specific, no fluff · Reference something specific about their product · Include live URL",
+      "tag": "apply"
+    },
+    {
+      "id": 27,
+      "name": "Saturday",
+      "num": "Day 27",
+      "task": "DSA prep — two pointers, sliding window",
+      "sub": "3–4 easy/medium problems · Focus on clean, readable solutions not optimal ones",
+      "tag": "prep"
+    },
+    {
+      "id": 28,
+      "name": "Sunday",
+      "num": "Day 28",
+      "task": "Apply to 5 companies via job boards",
+      "sub": "Wellfound + workatastartup.com · Customize cover note for each · Keep it 3 sentences max",
+      "tag": "apply"
+    },
+    {
+      "id": 29,
+      "name": "Monday",
+      "num": "Day 29",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 30,
+      "name": "Tuesday",
+      "num": "Day 30",
+      "task": "System design basics for startups",
+      "sub": "Study: REST API design, basic DB schema, caching concepts · Practice explaining DevPulse architecture out loud",
+      "tag": "prep"
+    },
+    {
+      "id": 31,
+      "name": "Wednesday",
+      "num": "Day 31",
+      "task": "Follow up + 5 more applications",
+      "sub": "Follow up on outreach from Day 26 · Apply to 5 more · Track everything in a spreadsheet",
+      "tag": "apply"
+    },
+    {
+      "id": 32,
+      "name": "Thursday",
+      "num": "Day 32",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 33,
+      "name": "Friday",
+      "num": "Day 33",
+      "task": "Prepare your story — behavioral questions",
+      "sub": "\"Tell me about yourself\" · \"Why indie dev 2 years?\" · \"Biggest challenge building Clibo/Minit?\" · Practice out loud",
+      "tag": "prep"
+    },
+    {
+      "id": 34,
+      "name": "Saturday",
+      "num": "Day 34",
+      "task": "Mock interview — self or with a friend",
+      "sub": "Full 45-min mock: intro + 2 DSA problems + system design + behavioral · Record yourself · Identify weak spots",
+      "tag": "prep"
+    },
+    {
+      "id": 35,
+      "name": "Sunday",
+      "num": "Day 35",
+      "task": "10 more applications + Peerlist profile",
+      "sub": "Set up Peerlist profile · Apply to 10 more via all channels · You should now have 25–30 applications in pipeline",
+      "tag": "apply"
+    },
+    {
+      "milestone": "Week 5: 25–30 applications sent · Interview prep solid · First responses coming in"
+    },
+    {
+      "phase": 5,
+      "phaseTitle": "Interviews + Keep Shipping",
+      "phaseGoal": "Week 6 · Days 36–42",
+      "id": 36,
+      "name": "Monday",
+      "num": "Day 36",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 37,
+      "name": "Tuesday",
+      "num": "Day 37",
+      "task": "Launch Clibo on Product Hunt",
+      "sub": "Prepare assets · Post at 12:01am PST Tuesday · Ask network to upvote · Even modest launch = \"Product Hunt featured\" on CV",
+      "tag": "ship"
+    },
+    {
+      "id": 38,
+      "name": "Wednesday",
+      "num": "Day 38",
+      "task": "Interview prep — take-home project readiness",
+      "sub": "Practice: build a small CRUD app in 2 hours from scratch · No tutorials, just docs · Time yourself",
+      "tag": "prep"
+    },
+    {
+      "id": 39,
+      "name": "Thursday",
+      "num": "Day 39",
+      "off": true,
+      "task": "— Rest Day —",
+      "sub": "",
+      "tag": "off"
+    },
+    {
+      "id": 40,
+      "name": "Friday",
+      "num": "Day 40",
+      "task": "Keep applying — 10 more companies",
+      "sub": "Don't stop applying during interviews · Target new YC batch companies, Peerlist job board, direct founder outreach on X",
+      "tag": "apply"
+    },
+    {
+      "id": 41,
+      "name": "Saturday",
+      "num": "Day 41",
+      "task": "Review + adjust strategy",
+      "sub": "Look at response rates · If <10% response rate, rewrite outreach · If no responses, target different company types",
+      "tag": "apply"
+    },
+    {
+      "id": 42,
+      "name": "Sunday",
+      "num": "Day 42",
+      "task": "Reflect + plan Week 7+",
+      "sub": "By now: 2–5 active conversations · Plan next 2 weeks based on what's working · One right offer beats ten wrong ones",
+      "tag": "apply"
+    },
+    {
+      "milestone": "Week 6: Clibo on Product Hunt · 35–40 total applications · 2–5 active conversations · Offer stage realistic by Week 8–10"
+    }
+  ]
+}

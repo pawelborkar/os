@@ -1,0 +1,176 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import type { NoteScope } from '$lib/db/dexie';
+	import { handleMarkdownTextareaKeydown, renderSafeMarkdown } from '$lib/markdown/render';
+	import type { CardSeedInput } from '$lib/srs/fsrs';
+	import { studyStore } from '$lib/stores/study.svelte';
+
+	interface Props {
+		noteKey: string;
+		scope: NoteScope;
+		page: string;
+		title: string;
+		cardSeed?: CardSeedInput;
+		placeholder?: string;
+		compact?: boolean;
+	}
+
+	let {
+		noteKey,
+		scope,
+		page,
+		title,
+		cardSeed,
+		placeholder = 'Write Markdown notes, complexity, gotchas, or follow-up links… (Tab indents · Cmd/Ctrl+B bold · Cmd/Ctrl+E code)',
+		compact = false
+	}: Props = $props();
+
+	const PRESET_TAGS = ['tricky', 'asked', 'revisit'] as const;
+
+	let mode = $state<'write' | 'preview'>('write');
+	let draft = $state('');
+	let tags = $state<string[]>([]);
+	let saveStatus = $state('');
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+	let loadedForKey = $state('');
+
+	onMount(() => {
+		void studyStore.ensureLoaded();
+	});
+
+	$effect(() => {
+		const existing = studyStore.getNote(noteKey);
+		if (loadedForKey !== noteKey) {
+			loadedForKey = noteKey;
+			draft = existing?.markdown ?? '';
+			tags = existing?.tags ? [...existing.tags] : [];
+			saveStatus = '';
+		}
+	});
+
+	const previewHtml = $derived(renderSafeMarkdown(draft));
+	const inDeck = $derived(cardSeed ? studyStore.hasCard(cardSeed.key) : false);
+
+	function scheduleSave(nextMarkdown: string, nextTags: string[]) {
+		saveStatus = 'Saving…';
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(async () => {
+			await studyStore.saveNote({
+				key: noteKey,
+				scope,
+				page,
+				title,
+				markdown: nextMarkdown,
+				tags: nextTags
+			});
+			saveStatus = nextMarkdown.trim() || nextTags.length ? 'Saved to IndexedDB' : 'Cleared';
+		}, 350);
+	}
+
+	function onInput(value: string) {
+		draft = value;
+		scheduleSave(value, tags);
+	}
+
+	function toggleTag(tag: string) {
+		const next = tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag];
+		tags = next;
+		scheduleSave(draft, next);
+	}
+
+	async function toggleDeck() {
+		if (!cardSeed) return;
+		if (inDeck) {
+			await studyStore.removeCard(cardSeed.key);
+		} else {
+			await studyStore.enrollCard(cardSeed);
+		}
+	}
+</script>
+
+<div class="os-note-box">
+	<div class="os-note-head">
+		<span class="os-note-title">Personal Notes · Markdown</span>
+		<div class="os-note-actions">
+			<button
+				type="button"
+				class="os-note-btn"
+				aria-pressed={mode === 'write'}
+				onclick={() => (mode = 'write')}
+			>
+				Edit
+			</button>
+			<button
+				type="button"
+				class="os-note-btn"
+				aria-pressed={mode === 'preview'}
+				onclick={() => (mode = 'preview')}
+			>
+				Preview
+			</button>
+			{#if cardSeed}
+				<button
+					type="button"
+					class="os-note-btn"
+					aria-pressed={inDeck}
+					onclick={toggleDeck}
+				>
+					{inDeck ? 'In FSRS Deck' : '+ Add to FSRS'}
+				</button>
+			{/if}
+		</div>
+	</div>
+
+	{#if mode === 'write'}
+		<label class="visually-hidden" for={`note-ta-${noteKey}`}>Notes for {title}</label>
+		<textarea
+			id={`note-ta-${noteKey}`}
+			class="os-note-textarea"
+			rows={compact ? 3 : 4}
+			value={draft}
+			{placeholder}
+			oninput={(e) => onInput(e.currentTarget.value)}
+			onkeydown={(e) =>
+				handleMarkdownTextareaKeydown(
+					e,
+					() => draft,
+					(next) => onInput(next)
+				)}
+		></textarea>
+	{:else}
+		<div class="os-note-preview">
+			{#if draft.trim()}
+				{@html previewHtml}
+			{:else}
+				<p style="opacity:0.6;">No notes written yet. Switch to Edit to jot down insights.</p>
+			{/if}
+		</div>
+	{/if}
+
+	<div class="os-note-foot">
+		<div class="os-tag-row" role="group" aria-label="Note tags">
+			{#each PRESET_TAGS as tag}
+				<button
+					type="button"
+					class="os-chip"
+					aria-pressed={tags.includes(tag)}
+					onclick={() => toggleTag(tag)}
+				>
+					#{tag}
+				</button>
+			{/each}
+		</div>
+		<span role="status" aria-live="polite">{saveStatus}</span>
+	</div>
+</div>
+
+<style>
+	.visually-hidden {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>
