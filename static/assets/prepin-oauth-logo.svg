@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#171d2b"/>
+      <stop offset="100%" stop-color="#090c12"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="35%" cy="32%" r="60%">
+      <stop offset="0%" stop-color="#7fd7f8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#7fd7f8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowLime" cx="70%" cy="72%" r="55%">
+      <stop offset="0%" stop-color="#c8f135" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#c8f135" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bracketGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7fd7f8"/>
+      <stop offset="100%" stop-color="#9ba8ff"/>
+    </linearGradient>
+    <linearGradient id="slashGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d9ff54"/>
+      <stop offset="100%" stop-color="#a8dc1a"/>
+    </linearGradient>
+    <linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7fd7f8" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#9ba8ff" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#c8f135" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed dark backdrop (safe for circle or rounded-square masks) -->
+  <rect width="512" height="512" fill="url(#bgGrad)"/>
+  <rect width="512" height="512" fill="url(#glowCyan)"/>
+  <rect width="512" height="512" fill="url(#glowLime)"/>
+
+  <!-- Subtle outer precision sync ring -->
+  <circle
+    cx="256"
+    cy="256"
+    r="188"
+    fill="none"
+    stroke="url(#ringGrad)"
+    stroke-width="6"
+    stroke-dasharray="250 48"
+    stroke-linecap="round"
+    transform="rotate(-28 256 256)"
+  />
+
+  <!-- Small sync node accents on ring -->
+  <circle cx="389" cy="123" r="9" fill="#c8f135"/>
+  <circle cx="123" cy="389" r="9" fill="#7fd7f8"/>
+
+  <!-- Bold centered code brackets < / > -->
+  <path
+    d="M192 178 L114 256 L192 334"
+    fill="none"
+    stroke="url(#bracketGrad)"
+    stroke-width="32"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M320 178 L398 256 L320 334"
+    fill="none"
+    stroke="url(#bracketGrad)"
+    stroke-width="32"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M282 154 L230 358"
+    fill="none"
+    stroke="url(#slashGrad)"
+    stroke-width="30"
+    stroke-linecap="round"
+  />
+</svg>
