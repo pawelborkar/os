@@ -309,7 +309,7 @@ export async function verifyGitHubUser(token: string): Promise<GitHubUser> {
 
 interface GitHubGist {
 	id: string;
-	files: Record<string, { content?: string; raw_url?: string }>;
+	files: Record<string, { content?: string; raw_url?: string; truncated?: boolean }>;
 	updated_at: string;
 }
 
@@ -345,7 +345,7 @@ export async function findOrCreateSyncGist(
 			public: false,
 			files: {
 				[GIST_FILENAME]: {
-					content: JSON.stringify(snapshot, null, 2)
+					content: JSON.stringify(snapshot)
 				}
 			}
 		})
@@ -367,11 +367,15 @@ export async function syncWithGitHubGist(
 	const mode = options.mode ?? 'merge';
 	const gist = await findOrCreateSyncGist(token, knownGistId);
 	const file = gist.files?.[GIST_FILENAME];
-	let remoteContent = file?.content;
+	let remoteContent = file?.truncated ? undefined : file?.content;
 
 	if (!remoteContent && file?.raw_url) {
 		const rawRes = await fetch(file.raw_url);
 		if (rawRes.ok) remoteContent = await rawRes.text();
+	}
+
+	if (file?.truncated && !remoteContent) {
+		throw new Error('Remote Gist backup is over 1 MB and could not be downloaded cleanly.');
 	}
 
 	if (mode === 'pull') {
@@ -405,7 +409,7 @@ export async function syncWithGitHubGist(
 		body: JSON.stringify({
 			files: {
 				[GIST_FILENAME]: {
-					content: JSON.stringify(snapshotToPush, null, 2)
+					content: JSON.stringify(snapshotToPush)
 				}
 			}
 		})
