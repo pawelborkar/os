@@ -21,6 +21,7 @@ import {
 	buildNotesMarkdownExport,
 	isValidSnapshot
 } from '$lib/sync/backup';
+import { highlightCode, highlightMarkdownSource } from '$lib/markdown/highlight';
 
 describe('FSRS Spaced Repetition Engine', () => {
 	const baseInput = {
@@ -165,5 +166,22 @@ describe('Backup, Markdown & Anki TSV Exports', () => {
 			})
 		).toBe(true);
 		expect(isValidSnapshot({ version: 1 })).toBe(false);
+	});
+
+	it('highlights code blocks and Markdown source with Highlight.js tokens', () => {
+		const py = highlightCode('def solve(n: int) -> int:\n    return n', 'py');
+		expect(py.language).toBe('python');
+		expect(py.html).toContain('hljs-keyword');
+
+		const md = highlightMarkdownSource('# Title\n\n```js\nconst x = 1;\n```');
+		expect(md).toContain('hljs-section');
+		expect(md).toContain('hljs-keyword');
+		expect(md.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')).toBe(
+			'# Title\n\n```js\nconst x = 1;\n```'
+		);
+
+		const escaped = highlightMarkdownSource('<img src=x onerror=alert(1)>');
+		expect(escaped).not.toContain('<img');
+		expect(escaped).toContain('&lt;<span class="hljs-name">img</span>');
 	});
 });

@@ -1,31 +1,29 @@
-import { marked } from 'marked';
+import { Marked, type Tokens } from 'marked';
 import DOMPurify from 'dompurify';
+import { escapeHljsHtml, highlightCode } from './highlight';
 
-marked.setOptions({
+const markdownParser = new Marked({
 	gfm: true,
-	breaks: true
+	breaks: true,
+	renderer: {
+		code({ text, lang }: Tokens.Code): string {
+			const { html, language } = highlightCode(text, lang);
+			return `<pre><code class="hljs language-${language}">${html}</code></pre>\n`;
+		}
+	}
 });
 
 export function escapeHtml(str: string): string {
-	return String(str).replace(/[&<>"']/g, (ch) => {
-		const map: Record<string, string> = {
-			'&': '&amp;',
-			'<': '&lt;',
-			'>': '&gt;',
-			'"': '&quot;',
-			"'": '&#39;'
-		};
-		return map[ch] ?? ch;
-	});
+	return escapeHljsHtml(str);
 }
 
 /**
- * Render GFM markdown into strictly sanitized HTML.
+ * Render GFM markdown with Highlight.js syntax-highlighted code blocks into strictly sanitized HTML.
  * Safe in SSR/prerender (falls back to escaped text when DOMPurify lacks a DOM window).
  */
 export function renderSafeMarkdown(markdown: string): string {
 	if (!markdown.trim()) return '';
-	const rawHtml = marked.parse(markdown, { async: false });
+	const rawHtml = markdownParser.parse(markdown, { async: false }) as string;
 	if (typeof window === 'undefined') {
 		return `<p>${escapeHtml(markdown)}</p>`;
 	}

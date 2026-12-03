@@ -204,6 +204,106 @@ dialog.os-dialog::backdrop {
   background: rgba(59, 130, 246, 0.2);
 }
 
+/* Highlight.js Dracula theme overrides & single-plane CSS Grid Markdown editor */
+.hljs {
+  font-family: var(--os-font-mono);
+  background: #282936;
+  color: #e9e9f4;
+}
+
+.os-hl-editor {
+  position: relative;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #282936;
+  min-height: 88px;
+  max-height: 16rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(233, 233, 244, 0.25) transparent;
+}
+
+.os-hl-editor:has(.os-hl-input:focus-visible) {
+  outline: 2px solid #62d6e8;
+  outline-offset: 2px;
+}
+
+.os-hl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(100%, auto);
+  min-height: 100%;
+}
+
+.os-note-box .os-hl-editor .os-hl-backdrop,
+.os-note-box .os-hl-editor .os-hl-backdrop code.hljs,
+.os-note-box .os-hl-editor textarea.os-hl-input {
+  font-family: var(--os-font-mono);
+  font-size: 0.875rem;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.5;
+  letter-spacing: 0;
+  word-spacing: 0;
+  text-indent: 0;
+  text-align: start;
+  text-transform: none;
+  text-rendering: auto;
+  tab-size: 2;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings: "liga" 0, "calt" 0;
+}
+
+.os-note-box .os-hl-editor .os-hl-backdrop {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  min-height: 88px;
+  background: transparent;
+  color: #e9e9f4;
+  pointer-events: none;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.os-note-box .os-hl-editor .os-hl-backdrop code.hljs {
+  display: block;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+.os-note-box .os-hl-editor .os-hl-backdrop :where(*) {
+  font-weight: 400 !important;
+  font-style: normal !important;
+  font-size: inherit !important;
+  line-height: inherit !important;
+  letter-spacing: inherit !important;
+  word-spacing: inherit !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+}
+
+.os-note-box .os-hl-editor .os-hl-backdrop .hljs-strong {
+  color: #00f769;
+}
+
+.os-note-box .os-hl-editor .os-hl-backdrop .hljs-emphasis {
+  color: #b45bcf;
+}
+
+.os-note-box .os-hl-editor .os-hl-backdrop .hljs-section {
+  color: #62d6e8;
+}
+
 .os-note-textarea {
   width: 100%;
   min-height: 5.5rem;
@@ -214,8 +314,41 @@ dialog.os-dialog::backdrop {
   background: rgba(10, 12, 18, 0.75);
   color: inherit;
   font-family: inherit;
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.5;
+}
+
+.os-note-box .os-hl-editor textarea.os-hl-input {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 88px;
+  min-width: 0;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: #e9e9f4;
+  resize: none;
+  overflow: hidden;
+}
+
+.os-note-box .os-hl-editor textarea.os-hl-input::placeholder {
+  color: rgba(233, 233, 244, 0.45);
+  -webkit-text-fill-color: rgba(233, 233, 244, 0.45);
+  opacity: 1;
+}
+
+.os-note-box .os-hl-editor textarea.os-hl-input::selection {
+  background: rgba(77, 79, 104, 0.55);
+  color: transparent;
+  -webkit-text-fill-color: transparent;
 }
 
 .os-note-textarea:focus-visible {
@@ -223,22 +356,39 @@ dialog.os-dialog::backdrop {
   outline-offset: 2px;
 }
 
+.os-note-box .os-hl-editor textarea.os-hl-input:focus-visible {
+  outline: none;
+}
+
 .os-note-preview {
   padding: 0.5rem 0.65rem;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
-  font-size: 0.84rem;
+  font-size: 0.875rem;
   line-height: 1.55;
 }
 
 .os-note-preview :first-child { margin-top: 0; }
 .os-note-preview :last-child { margin-bottom: 0; }
 .os-note-preview pre {
-  padding: 0.6rem;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.45);
-  overflow-x: auto;
+  padding: 0;
+  margin: 0.45rem 0;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #282936;
+  overflow: hidden;
+  font-size: 0.82rem;
+}
+.os-note-preview pre code.hljs {
+  padding: 0.7rem 0.85rem;
+  background: #282936;
+}
+.os-note-preview :not(pre) > code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+  background: rgba(40, 41, 54, 0.92);
+  color: #ebff87;
 }
 .os-note-preview code,
 .os-anki-code code {
@@ -942,15 +1092,23 @@ dialog.os-dialog.os-anki-dialog {
 .os-notes-drawer-body .os-note-box {
   margin-top: 0;
   flex: 1 1 auto;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
 
-.os-notes-drawer-body .os-note-textarea,
+.os-notes-drawer-body .os-hl-editor,
 .os-notes-drawer-body .os-note-preview {
-  flex: 1 1 auto;
-  min-height: 5.5rem;
-  resize: none;
+  flex: 1 1 5.5rem;
+  min-height: 0;
+  max-height: none;
+}
+
+.os-notes-drawer-body .os-note-preview {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(161, 161, 170, 0.32) transparent;
 }
 
 .os-sr-only {

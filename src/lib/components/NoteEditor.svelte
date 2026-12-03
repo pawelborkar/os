@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import type { NoteScope } from '$lib/db/dexie';
+	import { highlightMarkdownSource } from '$lib/markdown/highlight';
 	import { handleMarkdownTextareaKeydown, renderSafeMarkdown } from '$lib/markdown/render';
 	import type { CardSeedInput } from '$lib/srs/fsrs';
 	import { studyStore } from '$lib/stores/study.svelte';
@@ -70,6 +71,7 @@
 		}
 	});
 
+	const highlightedDraft = $derived(highlightMarkdownSource(draft));
 	const previewHtml = $derived(renderSafeMarkdown(draft));
 	const inDeck = $derived(cardSeed ? studyStore.hasCard(cardSeed.key) : false);
 
@@ -150,20 +152,26 @@
 
 	{#if mode === 'write'}
 		<label class="visually-hidden" for={`note-ta-${noteKey}`}>Notes for {title}</label>
-		<textarea
-			id={`note-ta-${noteKey}`}
-			class="os-note-textarea"
-			rows={compact ? 3 : 4}
-			value={draft}
-			{placeholder}
-			oninput={(e) => onInput(e.currentTarget.value)}
-			onkeydown={(e) =>
-				handleMarkdownTextareaKeydown(
-					e,
-					() => draft,
-					(next) => onInput(next)
-				)}
-		></textarea>
+		<div class="os-hl-editor">
+			<div class="os-hl-grid">
+				<pre class="os-hl-backdrop" aria-hidden="true"><code class="hljs language-markdown">{@html highlightedDraft}</code></pre>
+				<textarea
+					id={`note-ta-${noteKey}`}
+					class="os-note-textarea os-hl-input"
+					rows={compact ? 3 : 4}
+					spellcheck="false"
+					value={draft}
+					{placeholder}
+					oninput={(e) => onInput(e.currentTarget.value)}
+					onkeydown={(e) =>
+						handleMarkdownTextareaKeydown(
+							e,
+							() => draft,
+							(next) => onInput(next)
+						)}
+				></textarea>
+			</div>
+		</div>
 	{:else}
 		<div class="os-note-preview">
 			{#if draft.trim()}
