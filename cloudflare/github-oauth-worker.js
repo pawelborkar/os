@@ -30,7 +30,10 @@ export default {
 			return new Response('Method Not Allowed', { status: 405, headers: corsHeaders });
 		}
 
-		if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+		const clientId = env.GITHUB_CLIENT_ID || env.VITE_GITHUB_CLIENT_ID;
+		const clientSecret = env.GITHUB_CLIENT_SECRET;
+
+		if (!clientId || !clientSecret) {
 			return Response.json(
 				{ error: 'Server missing GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET.' },
 				{ status: 500, headers: corsHeaders }
@@ -51,8 +54,8 @@ export default {
 			}
 
 			const ghBody = {
-				client_id: env.GITHUB_CLIENT_ID,
-				client_secret: env.GITHUB_CLIENT_SECRET,
+				client_id: clientId,
+				client_secret: clientSecret,
 				code
 			};
 			if (redirectUri) {

@@ -19,8 +19,10 @@ function jsonResponse(body, status = 200) {
 
 export async function onRequestPost(context) {
 	const { request, env } = context;
+	const clientId = env.GITHUB_CLIENT_ID || env.VITE_GITHUB_CLIENT_ID;
+	const clientSecret = env.GITHUB_CLIENT_SECRET;
 
-	if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) {
+	if (!clientId || !clientSecret) {
 		return jsonResponse(
 			{ error: 'Server missing GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET.' },
 			500
@@ -38,8 +40,8 @@ export async function onRequestPost(context) {
 		}
 
 		const ghBody = {
-			client_id: env.GITHUB_CLIENT_ID,
-			client_secret: env.GITHUB_CLIENT_SECRET,
+			client_id: clientId,
+			client_secret: clientSecret,
 			code
 		};
 		if (redirectUri) {
