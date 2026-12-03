@@ -1,0 +1,6 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "os-pawel-in",
+	"compatibility_date": "2026-12-03",
+	"pages_build_output_dir": "./build"
+}

@@ -1828,7 +1828,9 @@
 																		<span class="cr-tag" class:cr-tag--p0={item.priority === 'P0'}
 																			>{item.priority}</span
 																		>
-																		<span class="cr-tag">{item.difficulty}</span>
+																		<span class={`cr-tag ${diffClass(item.difficulty)}`}
+																			>{item.difficulty}</span
+																		>
 																	</span>
 																	<span class="cr-q-chevron">
 																		<svg class="cr-ico cr-ico--sm"><use href="#cr-i-chevron" /></svg>

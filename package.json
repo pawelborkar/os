@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run",
+    "deploy:cf": "bun check && bun test && bun build && wrangler pages deploy build",
+    "cf:dev": "bun build && wrangler pages dev build"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.10",
@@ -18,7 +20,8 @@
     "svelte": "^5.45.0",
     "svelte-check": "^4.3.0",
     "typescript": "^5.9.0",
-    "vitest": "^4.0.0"
+    "vitest": "^4.0.0",
+    "wrangler": "^4.170.0"
   },
   "dependencies": {
     "dexie": "^4.2.0",
