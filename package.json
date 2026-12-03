@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
-    "deploy:cf": "bun check && bun test && bun build && wrangler pages deploy build",
-    "cf:dev": "bun build && wrangler pages dev build"
+    "deploy:cf": "bun run check && bun run test && bun run build && wrangler pages deploy build",
+    "cf:dev": "bun run build && wrangler pages dev build"
   },
   "devDependencies": {
     "@sveltejs/adapter-static": "^3.0.10",
