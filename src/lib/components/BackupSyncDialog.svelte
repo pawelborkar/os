@@ -6,15 +6,9 @@
 		isValidSnapshot,
 		mergeWorkspaceSnapshot
 	} from '$lib/sync/backup';
-	import {
-		clearGitHubAuth,
-		loadGitHubAuth,
-		saveGitHubToken,
-		syncWithGitHubGist,
-		verifyGitHubUser,
-		type GitHubUser
-	} from '$lib/sync/githubGist';
+	import { getGistWebUrl, type GistSyncMode } from '$lib/sync/githubGist';
 	import { studyStore } from '$lib/stores/study.svelte';
+	import { syncStore } from '$lib/stores/sync.svelte';
 
 	interface Props {
 		open: boolean;
@@ -26,30 +20,41 @@
 
 	let dialogEl: HTMLDialogElement | undefined = $state();
 	let tokenInput = $state('');
-	let gistId = $state<string | null>(null);
-	let ghUser = $state<GitHubUser | null>(null);
-	let statusMsg = $state('');
-	let busy = $state(false);
+	let localMsg = $state('');
 	let importMode = $state<'merge' | 'replace'>('merge');
 	let pressedOutside = false;
+	let seenRevision = syncStore.revision;
+
+	$effect(() => {
+		const rev = syncStore.revision;
+		if (rev > seenRevision) {
+			seenRevision = rev;
+			onRestored?.();
+		}
+	});
 
 	$effect(() => {
 		if (!dialogEl) return;
 		if (open && !dialogEl.open) {
 			void studyStore.ensureLoaded();
-			const auth = loadGitHubAuth();
-			tokenInput = auth.token;
-			gistId = auth.gistId;
-			if (auth.token && !ghUser) {
-				void verifyGitHubUser(auth.token)
-					.then((u) => (ghUser = u))
-					.catch(() => (ghUser = null));
-			}
+			void syncStore.ensureUserLoaded();
 			dialogEl.showModal();
 		} else if (!open && dialogEl.open) {
 			dialogEl.close();
 		}
 	});
+
+	function formatSyncTime(ts: number | null): string {
+		if (!ts) return 'Not synced yet';
+		try {
+			return new Intl.DateTimeFormat(undefined, {
+				dateStyle: 'medium',
+				timeStyle: 'short'
+			}).format(new Date(ts));
+		} catch {
+			return new Date(ts).toLocaleString();
+		}
+	}
 
 	function handleCloseEvent() {
 		if (dialogEl) dialogEl.returnValue = '';
@@ -91,21 +96,21 @@
 			JSON.stringify(snap, null, 2),
 			'application/json;charset=utf-8'
 		);
-		statusMsg = `Exported ${snap.notes.length} notes and ${snap.cards.length} FSRS cards.`;
+		localMsg = `Exported ${snap.notes.length} notes and ${snap.cards.length} FSRS cards.`;
 	}
 
 	async function exportNotesMd() {
 		await studyStore.ensureLoaded();
 		const md = buildNotesMarkdownExport([...studyStore.notesByKey.values()]);
 		triggerDownload('os-pawel-notes.md', md, 'text/markdown;charset=utf-8');
-		statusMsg = 'Exported Markdown notebook.';
+		localMsg = 'Exported Markdown notebook.';
 	}
 
 	async function exportAnkiTsv() {
 		await studyStore.ensureLoaded();
 		const tsv = buildAnkiTsvExport([...studyStore.cardsByKey.values()], studyStore.notesByKey);
 		triggerDownload('os-pawel-anki-deck.tsv', tsv, 'text/tab-separated-values;charset=utf-8');
-		statusMsg = `Exported ${studyStore.cardsByKey.size} cards to Anki TSV.`;
+		localMsg = `Exported ${studyStore.cardsByKey.size} cards to Anki TSV.`;
 	}
 
 	async function handleFileImport(e: Event) {
@@ -115,68 +120,49 @@
 		try {
 			const parsed = JSON.parse(await file.text());
 			if (!isValidSnapshot(parsed)) {
-				statusMsg = 'Invalid backup file (expected version 2 workspace JSON).';
+				localMsg = 'Invalid backup file (expected version 2 workspace JSON).';
 				return;
 			}
 			const res = await mergeWorkspaceSnapshot(parsed, importMode);
 			await studyStore.reload();
 			onRestored?.();
-			statusMsg = `Restored ${res.notes} notes, ${res.cards} FSRS cards, and ${res.revlogs} review logs.`;
+			localMsg = `Restored ${res.notes} notes, ${res.cards} FSRS cards, and ${res.revlogs} review logs.`;
 		} catch (err) {
-			statusMsg = err instanceof Error ? err.message : 'Failed to import JSON.';
+			localMsg = err instanceof Error ? err.message : 'Failed to import JSON.';
 		} finally {
 			input.value = '';
 		}
 	}
 
-	async function connectGitHub() {
-		const trimmed = tokenInput.trim();
-		if (!trimmed) {
-			statusMsg = 'Paste a GitHub Fine-Grained PAT with Gist read/write permission.';
-			return;
-		}
-		busy = true;
-		statusMsg = 'Verifying GitHub account…';
+	function handleOAuthLogin() {
+		localMsg = '';
 		try {
-			const user = await verifyGitHubUser(trimmed);
-			saveGitHubToken(trimmed);
-			ghUser = user;
-			statusMsg = `Signed in as @${user.login}. Ready to sync private Gist.`;
+			syncStore.startOAuth();
 		} catch (err) {
-			statusMsg = err instanceof Error ? err.message : 'GitHub auth failed.';
-		} finally {
-			busy = false;
+			localMsg = err instanceof Error ? err.message : 'Unable to start GitHub sign-in.';
 		}
 	}
 
-	async function syncNow() {
-		const auth = loadGitHubAuth();
-		if (!auth.token) {
-			statusMsg = 'Connect GitHub first.';
-			return;
+	async function connectToken() {
+		localMsg = '';
+		await syncStore.connectWithToken(tokenInput);
+		if (syncStore.user) {
+			tokenInput = '';
 		}
-		busy = true;
-		statusMsg = 'Syncing with private GitHub Gist…';
-		try {
-			const res = await syncWithGitHubGist(auth.token, auth.gistId);
-			gistId = res.gistId;
-			await studyStore.reload();
-			onRestored?.();
-			statusMsg = `Synced Gist (${res.counts.notes} notes, ${res.counts.cards} FSRS cards).`;
-		} catch (err) {
-			statusMsg = err instanceof Error ? err.message : 'Gist sync failed.';
-		} finally {
-			busy = false;
-		}
+	}
+
+	async function runSync(mode: GistSyncMode) {
+		localMsg = '';
+		await syncStore.syncNow(mode);
 	}
 
 	function signOutGitHub() {
-		clearGitHubAuth();
+		localMsg = '';
 		tokenInput = '';
-		gistId = null;
-		ghUser = null;
-		statusMsg = 'Disconnected GitHub Gist sync.';
+		syncStore.disconnect();
 	}
+
+	const feedbackMsg = $derived(localMsg || syncStore.statusMessage);
 </script>
 
 <dialog
@@ -229,66 +215,139 @@
 		<section class="os-sync-section">
 			<h2>GitHub Gist Sync (Private Cloud Backup)</h2>
 			<p style="margin:0;font-size:0.82rem;opacity:0.78;">
-				Authenticate with a GitHub Fine-Grained Token (Gists: Read &amp; Write) to sync your notes, FSRS cards, and progress across devices in a private Gist (<code>os-pawel-study-sync.json</code>).
+				Syncs your notes, FSRS cards, review history, and checklist progress to a private GitHub Gist (<code>os-pawel-study-sync.json</code>). Auto-syncs quietly after changes when connected.
 			</p>
 
-			{#if ghUser}
-				<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
-					<div style="display:flex;align-items:center;gap:0.6rem;">
-						<img
-							src={ghUser.avatar_url}
-							alt=""
-							width="32"
-							height="32"
-							style="border-radius:999px;"
-						/>
-						<div>
-							<div style="font-weight:600;font-size:0.9rem;">@{ghUser.login}</div>
-							<div style="font-size:0.75rem;opacity:0.7;">
-								{gistId ? `Gist ID: ${gistId.slice(0, 10)}…` : 'Will auto-create private Gist on sync'}
+			{#if syncStore.user}
+				<div style="display:grid;gap:0.75rem;">
+					<div
+						style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;"
+					>
+						<div style="display:flex;align-items:center;gap:0.6rem;">
+							<img
+								src={syncStore.user.avatar_url}
+								alt=""
+								width="34"
+								height="34"
+								style="border-radius:999px;"
+							/>
+							<div>
+								<div style="font-weight:600;font-size:0.9rem;">@{syncStore.user.login}</div>
+								<div style="font-size:0.75rem;opacity:0.74;display:flex;flex-wrap:wrap;gap:0.5rem;">
+									<span>Last synced: {formatSyncTime(syncStore.lastSyncedAt)}</span>
+									{#if syncStore.gistId}
+										<a
+											href={getGistWebUrl(syncStore.gistId)}
+											target="_blank"
+											rel="noopener noreferrer"
+											style="color:#93c5fd;text-decoration:underline;"
+										>
+											View Gist History ↗
+										</a>
+									{/if}
+								</div>
 							</div>
 						</div>
+
+						<div class="os-tool-bar">
+							<button
+								type="button"
+								class="os-pill-btn os-pill-btn--accent"
+								disabled={syncStore.syncing}
+								onclick={() => runSync('merge')}
+							>
+								{syncStore.syncing ? 'Syncing…' : 'Sync Now'}
+							</button>
+							<button
+								type="button"
+								class="os-pill-btn"
+								disabled={syncStore.syncing}
+								onclick={signOutGitHub}
+							>
+								Disconnect
+							</button>
+						</div>
 					</div>
-					<div class="os-tool-bar">
-						<button type="button" class="os-pill-btn os-pill-btn--accent" disabled={busy} onclick={syncNow}>
-							{busy ? 'Syncing…' : 'Sync Now'}
-						</button>
-						<button type="button" class="os-pill-btn" disabled={busy} onclick={signOutGitHub}>
-							Disconnect
-						</button>
-					</div>
+
+					<details style="font-size:0.8rem;opacity:0.86;">
+						<summary style="cursor:pointer;user-select:none;">Advanced sync actions</summary>
+						<div class="os-tool-bar" style="margin-top:0.5rem;">
+							<button
+								type="button"
+								class="os-pill-btn"
+								disabled={syncStore.syncing}
+								onclick={() => runSync('push')}
+								title="Overwrite remote Gist with your current local data (use after deleting notes/cards)"
+							>
+								Push Local (Overwrite Gist)
+							</button>
+							<button
+								type="button"
+								class="os-pill-btn"
+								disabled={syncStore.syncing}
+								onclick={() => runSync('pull')}
+								title="Replace local browser data with the snapshot stored in your Gist"
+							>
+								Pull Gist (Replace Local)
+							</button>
+						</div>
+					</details>
 				</div>
 			{:else}
-				<div style="display:grid;gap:0.5rem;">
-					<label for="os-gh-token" style="font-size:0.8rem;opacity:0.85;">
-						GitHub Token (stored only in this browser)
-					</label>
-					<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-						<input
-							id="os-gh-token"
-							type="password"
-							class="os-input"
-							style="flex:1 1 14rem;"
-							bind:value={tokenInput}
-							placeholder="github_pat_... or ghp_..."
-							autocomplete="off"
-						/>
-						<button
-							type="button"
-							class="os-pill-btn os-pill-btn--accent"
-							disabled={busy}
-							onclick={connectGitHub}
-						>
-							Connect GitHub
-						</button>
-					</div>
+				<div style="display:grid;gap:0.65rem;">
+					{#if syncStore.oauthConfigured}
+						<div>
+							<button
+								type="button"
+								class="os-pill-btn os-pill-btn--accent"
+								disabled={syncStore.syncing}
+								onclick={handleOAuthLogin}
+							>
+								Sign in with GitHub
+							</button>
+						</div>
+					{:else}
+						<p style="margin:0;font-size:0.78rem;opacity:0.74;">
+							Set <code>VITE_GITHUB_CLIENT_ID</code> in your build environment (plus <code>GITHUB_CLIENT_SECRET</code> in Cloudflare Pages) to enable 1-click GitHub OAuth, or connect using a Fine-Grained Token below.
+						</p>
+					{/if}
+
+					<details open={!syncStore.oauthConfigured} style="font-size:0.82rem;">
+						<summary style="cursor:pointer;user-select:none;opacity:0.85;">
+							{syncStore.oauthConfigured ? 'Or paste a Fine-Grained PAT manually' : 'Connect with Fine-Grained Token (Gists: Read & Write)'}
+						</summary>
+						<div style="display:grid;gap:0.5rem;margin-top:0.5rem;">
+							<label for="os-gh-token" style="font-size:0.78rem;opacity:0.8;">
+								GitHub Token (stored only in this browser)
+							</label>
+							<div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+								<input
+									id="os-gh-token"
+									type="password"
+									class="os-input"
+									style="flex:1 1 14rem;"
+									bind:value={tokenInput}
+									placeholder="github_pat_... or ghp_..."
+									autocomplete="off"
+								/>
+								<button
+									type="button"
+									class="os-pill-btn"
+									disabled={syncStore.syncing}
+									onclick={connectToken}
+								>
+									Connect Token
+								</button>
+							</div>
+						</div>
+					</details>
 				</div>
 			{/if}
 		</section>
 
-		{#if statusMsg}
+		{#if feedbackMsg}
 			<p role="status" aria-live="polite" style="margin:0;font-size:0.84rem;color:#93c5fd;">
-				{statusMsg}
+				{feedbackMsg}
 			</p>
 		{/if}
 	</div>

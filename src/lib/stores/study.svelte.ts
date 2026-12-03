@@ -52,6 +52,22 @@ class StudyStore {
 	loaded = $state(false);
 	newCardCap = $state(10);
 	private loadPromise: Promise<void> | null = null;
+	private mutationListeners = new Set<() => void>();
+
+	onMutation(listener: () => void): () => void {
+		this.mutationListeners.add(listener);
+		return () => this.mutationListeners.delete(listener);
+	}
+
+	private notifyMutation(): void {
+		for (const listener of this.mutationListeners) {
+			try {
+				listener();
+			} catch {
+				// Ignore listener errors
+			}
+		}
+	}
 
 	dueCards = $derived.by(() => {
 		const now = new Date();
@@ -111,6 +127,7 @@ class StudyStore {
 			next.delete(params.key);
 			this.notesByKey = next;
 			if (db) await db.notes.delete(params.key);
+			this.notifyMutation();
 			return;
 		}
 
@@ -130,6 +147,7 @@ class StudyStore {
 		next.set(params.key, record);
 		this.notesByKey = next;
 		if (db) await db.notes.put(record);
+		this.notifyMutation();
 	}
 
 	hasCard(key: string): boolean {
@@ -153,6 +171,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.put(record);
+		this.notifyMutation();
 		return record;
 	}
 
@@ -165,6 +184,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.delete(key);
+		this.notifyMutation();
 	}
 
 	async seedStarterDeck(candidates: CardSeedInput[], limit = this.newCardCap): Promise<number> {
@@ -182,6 +202,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.bulkPut(records);
+		this.notifyMutation();
 		return records.length;
 	}
 
@@ -198,6 +219,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.bulkPut(records);
+		this.notifyMutation();
 		return records.length;
 	}
 
@@ -229,6 +251,7 @@ class StudyStore {
 				revlogId = await db.revlogs.add(revlog);
 			});
 		}
+		this.notifyMutation();
 		return {
 			updatedCard: plainUpdated,
 			undoEntry: { previousCard, revlogId, grade, kind: 'review' }
@@ -255,6 +278,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.put(updatedCard);
+		this.notifyMutation();
 
 		return {
 			updatedCard,
@@ -278,6 +302,7 @@ class StudyStore {
 				}
 			});
 		}
+		this.notifyMutation();
 	}
 }
 
