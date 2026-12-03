@@ -242,7 +242,7 @@
 											rel="noopener noreferrer"
 											style="color:#93c5fd;text-decoration:underline;"
 										>
-											View Gist History ↗
+											Gist #{syncStore.gistId.slice(0, 8)} ↗
 										</a>
 									{/if}
 								</div>

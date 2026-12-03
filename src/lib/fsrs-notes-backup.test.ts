@@ -24,6 +24,7 @@ import {
 import {
 	buildGitHubAuthorizeUrl,
 	getGistWebUrl,
+	pickLatestSyncGist,
 	stripOAuthParamsFromUrl,
 	validateOAuthState
 } from '$lib/sync/githubGist';
@@ -256,5 +257,26 @@ describe('GitHub OAuth & Gist Sync Helpers', () => {
 			valid: true,
 			returnTo: '/'
 		});
+	});
+
+	it('picks the most recently updated matching sync gist when duplicates exist', () => {
+		const picked = pickLatestSyncGist([
+			{
+				id: 'other-gist',
+				files: { 'notes.txt': {} },
+				updated_at: '2026-12-04T01:00:00Z'
+			},
+			{
+				id: 'older-sync',
+				files: { 'os-pawel-study-sync.json': {} },
+				updated_at: '2026-12-01T10:00:00Z'
+			},
+			{
+				id: 'newer-sync',
+				files: { 'os-pawel-study-sync.json': {} },
+				updated_at: '2026-12-03T18:00:00Z'
+			}
+		]);
+		expect(picked?.id).toBe('newer-sync');
 	});
 });

@@ -185,7 +185,10 @@ class SyncStore {
 		gistId: string;
 		counts: { notes: number; cards: number; revlogs: number };
 	} | null> {
-		if (this.inFlightPromise) return this.inFlightPromise;
+		if (this.inFlightPromise) {
+			if (options.quiet) return this.inFlightPromise;
+			await this.inFlightPromise;
+		}
 
 		const auth = loadGitHubAuth();
 		if (!auth.token) {
@@ -226,7 +229,10 @@ class SyncStore {
 		counts: { notes: number; cards: number; revlogs: number };
 	} | null> {
 		try {
-			const res = await syncWithGitHubGist(token, knownGistId, { mode });
+			const res = await syncWithGitHubGist(token, knownGistId, {
+				mode,
+				preferLatest: !quiet
+			});
 			this.gistId = res.gistId;
 			this.lastSyncedAt = res.syncedAt;
 			this.dirty = false;

@@ -284,6 +284,7 @@ export async function completeGitHubOAuthCallback(): Promise<OAuthCallbackResult
 
 async function ghFetch(path: string, token: string, init: RequestInit = {}): Promise<Response> {
 	const res = await fetch(`https://api.github.com${path}`, {
+		cache: 'no-store',
 		...init,
 		headers: {
 			Accept: 'application/vnd.github+json',
@@ -307,17 +308,26 @@ export async function verifyGitHubUser(token: string): Promise<GitHubUser> {
 	return (await res.json()) as GitHubUser;
 }
 
-interface GitHubGist {
+export interface GitHubGist {
 	id: string;
 	files: Record<string, { content?: string; raw_url?: string; truncated?: boolean }>;
 	updated_at: string;
 }
 
+export function pickLatestSyncGist<T extends { id: string; files?: Record<string, unknown>; updated_at: string }>(
+	gists: T[]
+): T | undefined {
+	return [...gists]
+		.filter((g) => Boolean(g.files?.[GIST_FILENAME]))
+		.sort((a, b) => (Date.parse(b.updated_at) || 0) - (Date.parse(a.updated_at) || 0))[0];
+}
+
 export async function findOrCreateSyncGist(
 	token: string,
-	knownGistId: string | null
+	knownGistId: string | null,
+	options: { preferLatest?: boolean } = {}
 ): Promise<GitHubGist> {
-	if (knownGistId) {
+	if (knownGistId && !options.preferLatest) {
 		try {
 			const res = await ghFetch(`/gists/${knownGistId}`, token);
 			return (await res.json()) as GitHubGist;
@@ -329,12 +339,23 @@ export async function findOrCreateSyncGist(
 
 	const listRes = await ghFetch('/gists?per_page=100', token);
 	const gists = (await listRes.json()) as GitHubGist[];
-	const existing = gists.find((g) => Boolean(g.files?.[GIST_FILENAME]));
+	const existing = pickLatestSyncGist(gists);
 	if (existing) {
-		const fullRes = await ghFetch(`/gists/${existing.id}`, token);
+		const targetId =
+			knownGistId && existing.id === knownGistId ? knownGistId : existing.id;
+		const fullRes = await ghFetch(`/gists/${targetId}`, token);
 		const full = (await fullRes.json()) as GitHubGist;
 		saveGitHubGistId(full.id);
 		return full;
+	}
+
+	if (knownGistId) {
+		try {
+			const res = await ghFetch(`/gists/${knownGistId}`, token);
+			return (await res.json()) as GitHubGist;
+		} catch (err) {
+			if (err instanceof GitHubAuthError) throw err;
+		}
 	}
 
 	const snapshot = await exportWorkspaceSnapshot();
@@ -358,19 +379,21 @@ export async function findOrCreateSyncGist(
 export async function syncWithGitHubGist(
 	token: string,
 	knownGistId: string | null,
-	options: { mode?: GistSyncMode } = {}
+	options: { mode?: GistSyncMode; preferLatest?: boolean } = {}
 ): Promise<{
 	gistId: string;
 	syncedAt: number;
 	counts: { notes: number; cards: number; revlogs: number };
 }> {
 	const mode = options.mode ?? 'merge';
-	const gist = await findOrCreateSyncGist(token, knownGistId);
+	const gist = await findOrCreateSyncGist(token, knownGistId, {
+		preferLatest: options.preferLatest ?? mode === 'pull'
+	});
 	const file = gist.files?.[GIST_FILENAME];
 	let remoteContent = file?.truncated ? undefined : file?.content;
 
 	if (!remoteContent && file?.raw_url) {
-		const rawRes = await fetch(file.raw_url);
+		const rawRes = await fetch(file.raw_url, { cache: 'no-store' });
 		if (rawRes.ok) remoteContent = await rawRes.text();
 	}
 
