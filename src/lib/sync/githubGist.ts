@@ -7,7 +7,11 @@ import {
 
 const TOKEN_STORAGE_KEY = 'os_github_token_v1';
 const GIST_ID_STORAGE_KEY = 'os_github_gist_id_v1';
+const LAST_SYNC_STORAGE_KEY = 'os_github_last_sync_v1';
+const OAUTH_STATE_STORAGE_KEY = 'os_github_oauth_state_v1';
+const OAUTH_TOAST_STORAGE_KEY = 'os_github_oauth_toast_v1';
 const GIST_FILENAME = 'os-pawel-study-sync.json';
+const OAUTH_STATE_TTL_MS = 10 * 60 * 1000;
 
 export interface GitHubUser {
 	login: string;
@@ -18,13 +22,61 @@ export interface GitHubUser {
 export interface GistSyncConfig {
 	token: string;
 	gistId: string | null;
+	lastSyncedAt: number | null;
+}
+
+export type GistSyncMode = 'merge' | 'push' | 'pull';
+
+export interface GitHubOAuthConfig {
+	clientId: string;
+	endpoint: string;
+}
+
+export interface StoredOAuthState {
+	state: string;
+	returnTo: string;
+	createdAt: number;
+}
+
+export type OAuthCallbackResult =
+	| {
+			status: 'success';
+			user: GitHubUser;
+			gistId: string;
+			counts: { notes: number; cards: number; revlogs: number };
+			returnTo: string;
+	  }
+	| {
+			status: 'error';
+			message: string;
+			returnTo: string;
+	  };
+
+export class GitHubAuthError extends Error {
+	constructor(message: string) {
+		super(message);
+		this.name = 'GitHubAuthError';
+	}
+}
+
+export function getGitHubOAuthConfig(): GitHubOAuthConfig {
+	const clientId = (import.meta.env.VITE_GITHUB_CLIENT_ID ?? '').trim();
+	const endpoint = (import.meta.env.VITE_GITHUB_OAUTH_ENDPOINT ?? '').trim() || '/api/github-oauth';
+	return { clientId, endpoint };
+}
+
+export function getGistWebUrl(gistId: string): string {
+	return `https://gist.github.com/${encodeURIComponent(gistId)}`;
 }
 
 export function loadGitHubAuth(): GistSyncConfig {
-	if (typeof window === 'undefined') return { token: '', gistId: null };
+	if (typeof window === 'undefined') return { token: '', gistId: null, lastSyncedAt: null };
+	const rawLastSync = window.localStorage.getItem(LAST_SYNC_STORAGE_KEY);
+	const parsedLastSync = rawLastSync ? Number(rawLastSync) : NaN;
 	return {
 		token: window.localStorage.getItem(TOKEN_STORAGE_KEY) ?? '',
-		gistId: window.localStorage.getItem(GIST_ID_STORAGE_KEY)
+		gistId: window.localStorage.getItem(GIST_ID_STORAGE_KEY),
+		lastSyncedAt: Number.isFinite(parsedLastSync) && parsedLastSync > 0 ? parsedLastSync : null
 	};
 }
 
@@ -41,10 +93,193 @@ export function saveGitHubGistId(gistId: string | null): void {
 	else window.localStorage.removeItem(GIST_ID_STORAGE_KEY);
 }
 
+export function saveLastGitHubSyncAt(timestamp: number | null): void {
+	if (typeof window === 'undefined') return;
+	if (timestamp && Number.isFinite(timestamp)) {
+		window.localStorage.setItem(LAST_SYNC_STORAGE_KEY, String(timestamp));
+	} else {
+		window.localStorage.removeItem(LAST_SYNC_STORAGE_KEY);
+	}
+}
+
 export function clearGitHubAuth(): void {
 	if (typeof window === 'undefined') return;
 	window.localStorage.removeItem(TOKEN_STORAGE_KEY);
 	window.localStorage.removeItem(GIST_ID_STORAGE_KEY);
+	window.localStorage.removeItem(LAST_SYNC_STORAGE_KEY);
+}
+
+export function buildGitHubAuthorizeUrl(params: {
+	clientId: string;
+	state: string;
+	redirectUri: string;
+}): string {
+	const url = new URL('https://github.com/login/oauth/authorize');
+	url.searchParams.set('client_id', params.clientId);
+	url.searchParams.set('redirect_uri', params.redirectUri);
+	url.searchParams.set('scope', 'gist');
+	url.searchParams.set('state', params.state);
+	return url.toString();
+}
+
+export function stripOAuthParamsFromUrl(href: string): string {
+	const url = new URL(href);
+	for (const key of ['code', 'state', 'error', 'error_description', 'error_uri']) {
+		url.searchParams.delete(key);
+	}
+	return `${url.pathname}${url.search}${url.hash}`;
+}
+
+export function validateOAuthState(
+	storedJson: string | null,
+	incomingState: string | null,
+	now = Date.now()
+): { valid: true; returnTo: string } | { valid: false; reason: string; returnTo: string } {
+	if (!storedJson) {
+		return { valid: false, reason: 'Missing OAuth session state. Please try signing in again.', returnTo: '/' };
+	}
+	let parsed: Partial<StoredOAuthState>;
+	try {
+		parsed = JSON.parse(storedJson) as Partial<StoredOAuthState>;
+	} catch {
+		return { valid: false, reason: 'Invalid OAuth session state.', returnTo: '/' };
+	}
+	const returnTo =
+		typeof parsed.returnTo === 'string' &&
+		parsed.returnTo.startsWith('/') &&
+		!parsed.returnTo.startsWith('//')
+			? parsed.returnTo
+			: '/';
+	if (!incomingState || !parsed.state || parsed.state !== incomingState) {
+		return { valid: false, reason: 'OAuth state mismatch. Please try signing in again.', returnTo };
+	}
+	if (typeof parsed.createdAt !== 'number' || now - parsed.createdAt > OAUTH_STATE_TTL_MS) {
+		return { valid: false, reason: 'GitHub sign-in timed out. Please try again.', returnTo };
+	}
+	return { valid: true, returnTo };
+}
+
+function generateOAuthState(): string {
+	if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+		return crypto.randomUUID();
+	}
+	return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+export function startGitHubOAuth(clientIdOverride?: string): void {
+	if (typeof window === 'undefined') return;
+	const { clientId: envClientId } = getGitHubOAuthConfig();
+	const clientId = (clientIdOverride ?? envClientId).trim();
+	if (!clientId) {
+		throw new Error('GitHub OAuth Client ID is not configured.');
+	}
+
+	const state = generateOAuthState();
+	const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+	const stored: StoredOAuthState = { state, returnTo, createdAt: Date.now() };
+	window.sessionStorage.setItem(OAUTH_STATE_STORAGE_KEY, JSON.stringify(stored));
+
+	const redirectUri = `${window.location.origin}/`;
+	window.location.assign(buildGitHubAuthorizeUrl({ clientId, state, redirectUri }));
+}
+
+export function saveOAuthToast(message: string): void {
+	if (typeof window === 'undefined') return;
+	window.sessionStorage.setItem(OAUTH_TOAST_STORAGE_KEY, message);
+}
+
+export function consumeOAuthToast(): string | null {
+	if (typeof window === 'undefined') return null;
+	const msg = window.sessionStorage.getItem(OAUTH_TOAST_STORAGE_KEY);
+	if (msg) window.sessionStorage.removeItem(OAUTH_TOAST_STORAGE_KEY);
+	return msg;
+}
+
+async function exchangeOAuthCode(code: string, redirectUri: string, endpoint: string): Promise<string> {
+	const res = await fetch(endpoint, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ code, redirect_uri: redirectUri })
+	});
+
+	const data = (await res.json().catch(() => ({}))) as {
+		access_token?: string;
+		error?: string;
+		error_description?: string;
+	};
+	if (!res.ok || data.error || !data.access_token) {
+		throw new Error(data.error_description || data.error || `OAuth exchange failed (${res.status}).`);
+	}
+	return data.access_token;
+}
+
+export async function completeGitHubOAuthCallback(): Promise<OAuthCallbackResult | null> {
+	if (typeof window === 'undefined') return null;
+
+	const params = new URLSearchParams(window.location.search);
+	const code = params.get('code');
+	const incomingState = params.get('state');
+	const oauthError = params.get('error');
+	const oauthErrorDesc = params.get('error_description');
+
+	if (!code && !oauthError) return null;
+
+	const storedJson = window.sessionStorage.getItem(OAUTH_STATE_STORAGE_KEY);
+	window.sessionStorage.removeItem(OAUTH_STATE_STORAGE_KEY);
+
+	const cleanedRelativeUrl = stripOAuthParamsFromUrl(window.location.href);
+	window.history.replaceState(window.history.state, '', cleanedRelativeUrl);
+
+	const stateCheck = validateOAuthState(storedJson, incomingState);
+	if (oauthError) {
+		return {
+			status: 'error',
+			message: oauthErrorDesc || `GitHub authorization cancelled (${oauthError}).`,
+			returnTo: stateCheck.returnTo
+		};
+	}
+
+	if (!stateCheck.valid) {
+		return {
+			status: 'error',
+			message: stateCheck.reason,
+			returnTo: stateCheck.returnTo
+		};
+	}
+
+	if (!code) {
+		return {
+			status: 'error',
+			message: 'Missing GitHub authorization code.',
+			returnTo: stateCheck.returnTo
+		};
+	}
+
+	try {
+		const { endpoint } = getGitHubOAuthConfig();
+		const redirectUri = `${window.location.origin}/`;
+		const accessToken = await exchangeOAuthCode(code, redirectUri, endpoint);
+		const user = await verifyGitHubUser(accessToken);
+		saveGitHubToken(accessToken);
+
+		const syncRes = await syncWithGitHubGist(accessToken, loadGitHubAuth().gistId, {
+			mode: 'merge'
+		});
+
+		return {
+			status: 'success',
+			user,
+			gistId: syncRes.gistId,
+			counts: syncRes.counts,
+			returnTo: stateCheck.returnTo
+		};
+	} catch (err) {
+		return {
+			status: 'error',
+			message: err instanceof Error ? err.message : 'GitHub sign-in failed.',
+			returnTo: stateCheck.returnTo
+		};
+	}
 }
 
 async function ghFetch(path: string, token: string, init: RequestInit = {}): Promise<Response> {
@@ -57,6 +292,9 @@ async function ghFetch(path: string, token: string, init: RequestInit = {}): Pro
 			...(init.headers ?? {})
 		}
 	});
+	if (res.status === 401) {
+		throw new GitHubAuthError('GitHub token expired or revoked. Please sign in again.');
+	}
 	if (!res.ok) {
 		const text = await res.text().catch(() => '');
 		throw new Error(`GitHub API ${res.status}: ${text.slice(0, 160) || res.statusText}`);
@@ -75,13 +313,17 @@ interface GitHubGist {
 	updated_at: string;
 }
 
-export async function findOrCreateSyncGist(token: string, knownGistId: string | null): Promise<GitHubGist> {
+export async function findOrCreateSyncGist(
+	token: string,
+	knownGistId: string | null
+): Promise<GitHubGist> {
 	if (knownGistId) {
 		try {
 			const res = await ghFetch(`/gists/${knownGistId}`, token);
 			return (await res.json()) as GitHubGist;
-		} catch {
-			// Fall back to searching user's gists
+		} catch (err) {
+			if (err instanceof GitHubAuthError) throw err;
+			// Fall back to searching user's gists if the cached ID was deleted or moved
 		}
 	}
 
@@ -113,10 +355,16 @@ export async function findOrCreateSyncGist(token: string, knownGistId: string | 
 	return created;
 }
 
-export async function syncWithGitHubGist(token: string, knownGistId: string | null): Promise<{
+export async function syncWithGitHubGist(
+	token: string,
+	knownGistId: string | null,
+	options: { mode?: GistSyncMode } = {}
+): Promise<{
 	gistId: string;
+	syncedAt: number;
 	counts: { notes: number; cards: number; revlogs: number };
 }> {
+	const mode = options.mode ?? 'merge';
 	const gist = await findOrCreateSyncGist(token, knownGistId);
 	const file = gist.files?.[GIST_FILENAME];
 	let remoteContent = file?.content;
@@ -126,35 +374,53 @@ export async function syncWithGitHubGist(token: string, knownGistId: string | nu
 		if (rawRes.ok) remoteContent = await rawRes.text();
 	}
 
-	let counts = { notes: 0, cards: 0, revlogs: 0 };
-	if (remoteContent) {
+	if (mode === 'pull') {
+		if (!remoteContent) {
+			throw new Error('Remote Gist has no backup snapshot yet.');
+		}
+		const parsed = JSON.parse(remoteContent) as WorkspaceSnapshot;
+		if (!isValidSnapshot(parsed)) {
+			throw new Error('Remote Gist snapshot format is invalid.');
+		}
+		const counts = await mergeWorkspaceSnapshot(parsed, 'replace');
+		const syncedAt = Date.now();
+		saveLastGitHubSyncAt(syncedAt);
+		return { gistId: gist.id, syncedAt, counts };
+	}
+
+	if (mode === 'merge' && remoteContent) {
 		try {
 			const parsed = JSON.parse(remoteContent) as WorkspaceSnapshot;
 			if (isValidSnapshot(parsed)) {
-				counts = await mergeWorkspaceSnapshot(parsed, 'merge');
+				await mergeWorkspaceSnapshot(parsed, 'merge');
 			}
 		} catch {
 			// Ignore unparseable remote file and overwrite with clean local snapshot
 		}
 	}
 
-	const mergedSnapshot = await exportWorkspaceSnapshot();
+	const snapshotToPush = await exportWorkspaceSnapshot();
 	await ghFetch(`/gists/${gist.id}`, token, {
 		method: 'PATCH',
 		body: JSON.stringify({
 			files: {
 				[GIST_FILENAME]: {
-					content: JSON.stringify(mergedSnapshot, null, 2)
+					content: JSON.stringify(snapshotToPush, null, 2)
 				}
 			}
 		})
 	});
 
-	counts = {
-		notes: mergedSnapshot.notes.length,
-		cards: mergedSnapshot.cards.length,
-		revlogs: mergedSnapshot.revlogs.length
-	};
+	const syncedAt = Date.now();
+	saveLastGitHubSyncAt(syncedAt);
 
-	return { gistId: gist.id, counts };
+	return {
+		gistId: gist.id,
+		syncedAt,
+		counts: {
+			notes: snapshotToPush.notes.length,
+			cards: snapshotToPush.cards.length,
+			revlogs: snapshotToPush.revlogs.length
+		}
+	};
 }

@@ -21,6 +21,12 @@ import {
 	buildNotesMarkdownExport,
 	isValidSnapshot
 } from '$lib/sync/backup';
+import {
+	buildGitHubAuthorizeUrl,
+	getGistWebUrl,
+	stripOAuthParamsFromUrl,
+	validateOAuthState
+} from '$lib/sync/githubGist';
 import { highlightCode, highlightMarkdownSource } from '$lib/markdown/highlight';
 
 describe('FSRS Spaced Repetition Engine', () => {
@@ -183,5 +189,72 @@ describe('Backup, Markdown & Anki TSV Exports', () => {
 		const escaped = highlightMarkdownSource('<img src=x onerror=alert(1)>');
 		expect(escaped).not.toContain('<img');
 		expect(escaped).toContain('&lt;<span class="hljs-name">img</span>');
+	});
+});
+
+describe('GitHub OAuth & Gist Sync Helpers', () => {
+	it('builds authorize URL with gist scope and cleans OAuth callback params', () => {
+		const authUrl = new URL(
+			buildGitHubAuthorizeUrl({
+				clientId: 'Iv1.testclient',
+				state: 'abc-123',
+				redirectUri: 'https://os.pawel.in/'
+			})
+		);
+		expect(authUrl.origin + authUrl.pathname).toBe('https://github.com/login/oauth/authorize');
+		expect(authUrl.searchParams.get('client_id')).toBe('Iv1.testclient');
+		expect(authUrl.searchParams.get('scope')).toBe('gist');
+		expect(authUrl.searchParams.get('state')).toBe('abc-123');
+		expect(authUrl.searchParams.get('redirect_uri')).toBe('https://os.pawel.in/');
+
+		const cleaned = stripOAuthParamsFromUrl(
+			'https://os.pawel.in/?code=gh_code&state=abc-123&tab=python#notes'
+		);
+		expect(cleaned).toBe('/?tab=python#notes');
+		expect(getGistWebUrl('gist-42')).toBe('https://gist.github.com/gist-42');
+	});
+
+	it('validates stored OAuth state, expiry, and safe returnTo paths', () => {
+		const now = 1_700_000_000_000;
+		const validStored = JSON.stringify({
+			state: 'nonce-1',
+			returnTo: '/interview-questions.html#dp',
+			createdAt: now - 5_000
+		});
+
+		expect(validateOAuthState(validStored, 'nonce-1', now)).toEqual({
+			valid: true,
+			returnTo: '/interview-questions.html#dp'
+		});
+		expect(validateOAuthState(validStored, 'wrong-nonce', now)).toMatchObject({
+			valid: false
+		});
+		expect(validateOAuthState(validStored, 'nonce-1', now + 15 * 60 * 1000)).toMatchObject({
+			valid: false
+		});
+		expect(validateOAuthState(null, 'nonce-1', now)).toMatchObject({
+			valid: false,
+			returnTo: '/'
+		});
+
+		const unsafeRedirect = JSON.stringify({
+			state: 'nonce-2',
+			returnTo: 'https://evil.example/',
+			createdAt: now - 1_000
+		});
+		expect(validateOAuthState(unsafeRedirect, 'nonce-2', now)).toEqual({
+			valid: true,
+			returnTo: '/'
+		});
+
+		const protocolRelativeRedirect = JSON.stringify({
+			state: 'nonce-3',
+			returnTo: '//evil.example/path',
+			createdAt: now - 1_000
+		});
+		expect(validateOAuthState(protocolRelativeRedirect, 'nonce-3', now)).toEqual({
+			valid: true,
+			returnTo: '/'
+		});
 	});
 });
