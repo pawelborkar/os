@@ -12,7 +12,10 @@ const config = {
 			precompress: false,
 			strict: true
 		}),
-		inlineStyleThreshold: 20480
+		inlineStyleThreshold: 20480,
+		version: {
+			pollInterval: 60_000
+		}
 	}
 };
 

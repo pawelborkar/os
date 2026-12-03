@@ -71,42 +71,62 @@ export function getGistWebUrl(gistId: string): string {
 
 export function loadGitHubAuth(): GistSyncConfig {
 	if (typeof window === 'undefined') return { token: '', gistId: null, lastSyncedAt: null };
-	const rawLastSync = window.localStorage.getItem(LAST_SYNC_STORAGE_KEY);
-	const parsedLastSync = rawLastSync ? Number(rawLastSync) : NaN;
-	return {
-		token: window.localStorage.getItem(TOKEN_STORAGE_KEY) ?? '',
-		gistId: window.localStorage.getItem(GIST_ID_STORAGE_KEY),
-		lastSyncedAt: Number.isFinite(parsedLastSync) && parsedLastSync > 0 ? parsedLastSync : null
-	};
+	try {
+		const rawLastSync = window.localStorage.getItem(LAST_SYNC_STORAGE_KEY);
+		const parsedLastSync = rawLastSync ? Number(rawLastSync) : NaN;
+		return {
+			token: window.localStorage.getItem(TOKEN_STORAGE_KEY) ?? '',
+			gistId: window.localStorage.getItem(GIST_ID_STORAGE_KEY),
+			lastSyncedAt: Number.isFinite(parsedLastSync) && parsedLastSync > 0 ? parsedLastSync : null
+		};
+	} catch {
+		return { token: '', gistId: null, lastSyncedAt: null };
+	}
 }
 
 export function saveGitHubToken(token: string): void {
 	if (typeof window === 'undefined') return;
-	const trimmed = token.trim();
-	if (trimmed) window.localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
-	else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+	try {
+		const trimmed = token.trim();
+		if (trimmed) window.localStorage.setItem(TOKEN_STORAGE_KEY, trimmed);
+		else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+	} catch {
+		// Ignore restricted storage
+	}
 }
 
 export function saveGitHubGistId(gistId: string | null): void {
 	if (typeof window === 'undefined') return;
-	if (gistId) window.localStorage.setItem(GIST_ID_STORAGE_KEY, gistId);
-	else window.localStorage.removeItem(GIST_ID_STORAGE_KEY);
+	try {
+		if (gistId) window.localStorage.setItem(GIST_ID_STORAGE_KEY, gistId);
+		else window.localStorage.removeItem(GIST_ID_STORAGE_KEY);
+	} catch {
+		// Ignore restricted storage
+	}
 }
 
 export function saveLastGitHubSyncAt(timestamp: number | null): void {
 	if (typeof window === 'undefined') return;
-	if (timestamp && Number.isFinite(timestamp)) {
-		window.localStorage.setItem(LAST_SYNC_STORAGE_KEY, String(timestamp));
-	} else {
-		window.localStorage.removeItem(LAST_SYNC_STORAGE_KEY);
+	try {
+		if (timestamp && Number.isFinite(timestamp)) {
+			window.localStorage.setItem(LAST_SYNC_STORAGE_KEY, String(timestamp));
+		} else {
+			window.localStorage.removeItem(LAST_SYNC_STORAGE_KEY);
+		}
+	} catch {
+		// Ignore restricted storage
 	}
 }
 
 export function clearGitHubAuth(): void {
 	if (typeof window === 'undefined') return;
-	window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-	window.localStorage.removeItem(GIST_ID_STORAGE_KEY);
-	window.localStorage.removeItem(LAST_SYNC_STORAGE_KEY);
+	try {
+		window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+		window.localStorage.removeItem(GIST_ID_STORAGE_KEY);
+		window.localStorage.removeItem(LAST_SYNC_STORAGE_KEY);
+	} catch {
+		// Ignore restricted storage
+	}
 }
 
 export function buildGitHubAuthorizeUrl(params: {
@@ -185,14 +205,22 @@ export function startGitHubOAuth(clientIdOverride?: string): void {
 
 export function saveOAuthToast(message: string): void {
 	if (typeof window === 'undefined') return;
-	window.sessionStorage.setItem(OAUTH_TOAST_STORAGE_KEY, message);
+	try {
+		window.sessionStorage.setItem(OAUTH_TOAST_STORAGE_KEY, message);
+	} catch {
+		// Ignore restricted storage
+	}
 }
 
 export function consumeOAuthToast(): string | null {
 	if (typeof window === 'undefined') return null;
-	const msg = window.sessionStorage.getItem(OAUTH_TOAST_STORAGE_KEY);
-	if (msg) window.sessionStorage.removeItem(OAUTH_TOAST_STORAGE_KEY);
-	return msg;
+	try {
+		const msg = window.sessionStorage.getItem(OAUTH_TOAST_STORAGE_KEY);
+		if (msg) window.sessionStorage.removeItem(OAUTH_TOAST_STORAGE_KEY);
+		return msg;
+	} catch {
+		return null;
+	}
 }
 
 async function exchangeOAuthCode(code: string, redirectUri: string, endpoint: string): Promise<string> {

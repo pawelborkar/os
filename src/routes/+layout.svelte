@@ -1,10 +1,18 @@
 <script lang="ts">
 	import { onMount, type Snippet } from 'svelte';
+	import { beforeNavigate } from '$app/navigation';
+	import { updated } from '$app/state';
 	import 'highlight.js/styles/base16/dracula.css';
 	import '$lib/styles/shared-tools.css';
 	import { syncStore } from '$lib/stores/sync.svelte';
 
 	let { children }: { children: Snippet } = $props();
+
+	beforeNavigate(({ willUnload, to }) => {
+		if (updated.current && !willUnload && to?.url) {
+			window.location.href = to.url.href;
+		}
+	});
 
 	onMount(() => {
 		void syncStore.init();
