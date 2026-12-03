@@ -363,17 +363,24 @@
     .cr-hm-summary strong { color: var(--cr-text); font-weight: 600; font-variant-numeric: tabular-nums; }
     .cr-hm-legend { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--cr-secondary); }
     .cr-hm-legend-sq { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
-    .cr-hm-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; scrollbar-color: var(--cr-secondary) transparent; padding: 2px 0; }
+    .cr-hm-scroll { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 2px 0; }
+    @supports not (scrollbar-width: none) {
+      .cr-hm-scroll::-webkit-scrollbar { display: none; }
+    }
     .cr-hm-wrap { display: grid; grid-template-columns: 26px minmax(0, 1fr); grid-template-rows: auto auto; gap: 4px 6px; width: 100%; }
-    .cr-hm-months { grid-column: 2; display: grid; grid-template-columns: repeat(var(--hm-cols, 53), minmax(11px, 1fr)); gap: 3px; font-size: 10px; color: var(--cr-secondary); line-height: 1.2; height: 13px; }
+    .cr-hm-months { grid-column: 2; display: grid; grid-template-columns: repeat(var(--hm-cols, 53), minmax(0, 1fr)); gap: 3px; font-size: 10px; color: var(--cr-secondary); line-height: 1.2; height: 13px; overflow: hidden; }
     .cr-hm-month { white-space: nowrap; overflow: visible; }
     .cr-hm-days { grid-column: 1; grid-row: 2; display: grid; grid-template-rows: repeat(7, 1fr); gap: 3px; font-size: 10px; color: var(--cr-secondary); align-items: center; }
     .cr-hm-days span { line-height: 1; }
-    .cr-hm-grid { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(var(--hm-cols, 53), minmax(11px, 1fr)); grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: 3px; }
+    .cr-hm-grid { grid-column: 2; grid-row: 2; display: grid; grid-template-columns: repeat(var(--hm-cols, 53), minmax(0, 1fr)); grid-template-rows: repeat(7, auto); grid-auto-flow: column; gap: 3px; }
     .cr-hm-cell {
-      width: 100%; min-width: 11px; min-height: 0; aspect-ratio: 1; border-radius: 2.5px;
+      width: 100%; min-width: 0; min-height: 0; aspect-ratio: 1; border-radius: 2.5px;
       border: 1px solid rgba(255,255,255,0.05); padding: 0; background: var(--cr-track);
       transition: transform 100ms ease, outline-color 100ms ease; cursor: pointer;
+    }
+    @media (max-width: 640px) {
+      .cr-hm-months, .cr-hm-grid { grid-template-columns: repeat(var(--hm-cols, 53), minmax(11px, 1fr)); }
+      .cr-hm-cell { min-width: 11px; }
     }
     .cr-app[data-theme="light"] .cr-hm-cell { border-color: rgba(15,23,42,0.07); }
     .cr-hm-cell[data-empty="true"] { visibility: hidden; pointer-events: none; }

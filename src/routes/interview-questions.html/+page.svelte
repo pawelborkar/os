@@ -149,6 +149,8 @@
 	let rootEl: HTMLElement | undefined = $state();
 	let scrollEl: HTMLElement | undefined = $state();
 	let hmScrollEl: HTMLElement | undefined = $state();
+	let menuBtnEl: HTMLButtonElement | undefined = $state();
+	let sidebarCloseBtnEl: HTMLButtonElement | undefined = $state();
 
 	const starterCandidates = buildStarterDeckCandidates();
 
@@ -247,7 +249,26 @@
 				activity = loadActivityFromStorage();
 			}
 		};
+		const onKeyDown = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') {
+				if (hmTooltip.visible) hmTooltip.visible = false;
+				if (isMobile && mobileSidebarOpen) closeMobileSidebar(true);
+			}
+		};
+		const onPointerDown = (e: PointerEvent) => {
+			if (!hmTooltip.visible) return;
+			const target = e.target as Element | null;
+			if (!target?.closest('.cr-hm-cell, .cr-hm-tooltip')) {
+				hmTooltip.visible = false;
+			}
+		};
+		const onWindowScroll = () => {
+			if (hmTooltip.visible) hmTooltip.visible = false;
+		};
 		window.addEventListener('storage', onStorage);
+		window.addEventListener('keydown', onKeyDown);
+		window.addEventListener('pointerdown', onPointerDown);
+		window.addEventListener('scroll', onWindowScroll, { passive: true });
 
 		// Lightweight integration API preserved
 		(window as unknown as { CodingRoadmap: unknown }).CodingRoadmap = {
@@ -279,6 +300,9 @@
 
 		return () => {
 			window.removeEventListener('storage', onStorage);
+			window.removeEventListener('keydown', onKeyDown);
+			window.removeEventListener('pointerdown', onPointerDown);
+			window.removeEventListener('scroll', onWindowScroll);
 		};
 	});
 
@@ -660,7 +684,7 @@
 		const appRect = rootEl?.getBoundingClientRect();
 		if (!appRect) return;
 		const pad = 8;
-		const estW = 240;
+		const estW = Math.min(260, window.innerWidth - pad * 2);
 		const estH = 120;
 		const vx = Math.max(
 			pad,
@@ -693,6 +717,7 @@
 		category = 'all';
 		resetFilters();
 		if (scrollEl) scrollEl.scrollTop = 0;
+		if (isMobile) window.scrollTo({ top: 0 });
 		mobileSidebarOpen = false;
 	}
 
@@ -706,6 +731,7 @@
 		}
 		if (format !== 'all' && format !== 'concept') openVisibleModules();
 		if (scrollEl) scrollEl.scrollTop = 0;
+		if (isMobile) window.scrollTo({ top: 0 });
 		mobileSidebarOpen = false;
 	}
 
@@ -897,9 +923,23 @@
 		queueSaveNote = 'Submitted for self-review. You can edit your answer.';
 	}
 
+	function openMobileSidebar() {
+		mobileSidebarOpen = true;
+		queueMicrotask(() => sidebarCloseBtnEl?.focus({ preventScroll: true }));
+	}
+
+	function closeMobileSidebar(restoreFocus = true) {
+		if (!mobileSidebarOpen) return;
+		mobileSidebarOpen = false;
+		if (restoreFocus) {
+			queueMicrotask(() => menuBtnEl?.focus({ preventScroll: true }));
+		}
+	}
+
 	function toggleSidebar() {
 		if (isMobile) {
-			mobileSidebarOpen = !mobileSidebarOpen;
+			if (mobileSidebarOpen) closeMobileSidebar(true);
+			else openMobileSidebar();
 		} else {
 			desktopSidebarCollapsed = !desktopSidebarCollapsed;
 			storage.set(KEY_SIDEBAR, desktopSidebarCollapsed);
@@ -1113,6 +1153,14 @@
 			<symbol id="cr-i-reset" viewBox="0 0 24 24"
 				><path d="M3 11a9 9 0 1 1 2.6 6.4M3 4v7h7" /></symbol
 			>
+			<symbol id="cr-i-cards" viewBox="0 0 24 24"
+				><rect x="4" y="6" width="14" height="14" rx="2.5" /><path
+					d="M8 6V4.5A2.5 2.5 0 0 1 10.5 2H19a2 2 0 0 1 2 2v11.5a2.5 2.5 0 0 1-2.5 2.5H18"
+				/></symbol
+			>
+			<symbol id="cr-i-sync" viewBox="0 0 24 24"
+				><path d="M21 12a9 9 0 0 0-15.5-6.3L3 8m0-5v5h5m-5 4a9 9 0 0 0 15.5 6.3L21 16m0 5v-5h-5" /></symbol
+			>
 		</defs></svg
 	>
 
@@ -1126,6 +1174,7 @@
 				<span class="cr-dot cr-dot--green"></span>
 			</div>
 			<button
+				bind:this={menuBtnEl}
 				class="cr-icon-btn cr-menu"
 				type="button"
 				aria-label={isMobile
@@ -1143,7 +1192,14 @@
 			</button>
 		</div>
 
-		<aside class="cr-sidebar" id="cr-sidebar" aria-label="Roadmap navigation">
+		<aside
+			class="cr-sidebar"
+			id="cr-sidebar"
+			role={isMobile ? 'dialog' : undefined}
+			aria-modal={isMobile && mobileSidebarOpen ? 'true' : undefined}
+			aria-label="Roadmap navigation"
+			inert={isMobile && !mobileSidebarOpen}
+		>
 			<div class="cr-sidebar-scroll">
 				<div class="cr-brand">
 					<div class="cr-brand-logo">
@@ -1151,10 +1207,11 @@
 					</div>
 					<div class="cr-brand-title">Interview Questions</div>
 					<button
+						bind:this={sidebarCloseBtnEl}
 						type="button"
 						class="cr-icon-btn cr-sidebar-close"
 						aria-label="Close sidebar"
-						onclick={() => (mobileSidebarOpen = false)}
+						onclick={() => closeMobileSidebar(true)}
 					>
 						<svg class="cr-ico"><use href="#cr-i-close" /></svg>
 					</button>
@@ -1326,7 +1383,7 @@
 
 		<!-- svelte-ignore a11y_click_events_have_key_events -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
-		<div class="cr-scrim" onclick={() => (mobileSidebarOpen = false)}></div>
+		<div class="cr-scrim" onclick={() => closeMobileSidebar(true)}></div>
 
 		<main class="cr-main">
 			<div class="cr-toolbar">
@@ -1341,25 +1398,32 @@
 						type="button"
 						class="cr-btn cr-btn--sm"
 						onclick={() => (reviewOpen = true)}
+						aria-label={`FSRS Flashcards (${studyStore.dueCount} due)`}
 						title="Open FSRS Spaced Repetition Flashcards"
 					>
-						FSRS ({studyStore.dueCount})
+						<svg class="cr-ico cr-ico--sm" aria-hidden="true"><use href="#cr-i-cards" /></svg>
+						<span class="cr-btn-label">FSRS</span>
+						<span class="cr-btn-count">({studyStore.dueCount})</span>
 					</button>
 					<button
 						type="button"
 						class="cr-btn cr-btn--sm"
 						onclick={downloadMarkdown}
+						aria-label="Export Checklist and Notes as Markdown"
 						title="Export Checklist and Notes as Markdown"
 					>
-						<svg class="cr-ico cr-ico--sm"><use href="#cr-i-export" /></svg> Export .md
+						<svg class="cr-ico cr-ico--sm" aria-hidden="true"><use href="#cr-i-export" /></svg>
+						<span class="cr-btn-label">Export .md</span>
 					</button>
 					<button
 						type="button"
 						class="cr-btn cr-btn--sm"
 						onclick={() => (syncOpen = true)}
+						aria-label="Backup & GitHub Gist Sync"
 						title="JSON Backup & GitHub Gist Sync"
 					>
-						Sync
+						<svg class="cr-ico cr-ico--sm" aria-hidden="true"><use href="#cr-i-sync" /></svg>
+						<span class="cr-btn-label">Sync</span>
 					</button>
 					<div class="cr-toolbar-divider"></div>
 					<div class="cr-theme-toggle" role="group" aria-label="Theme">
@@ -1391,7 +1455,11 @@
 				</div>
 			</div>
 
-			<div class="cr-scroll" bind:this={scrollEl}>
+			<div
+				class="cr-scroll"
+				bind:this={scrollEl}
+				onscroll={() => (hmTooltip.visible = false)}
+			>
 				<div class="cr-content">
 					<div class="cr-intro">
 						<div class="cr-heading-row">
@@ -1460,42 +1528,48 @@
 								<span>More</span>
 							</div>
 						</div>
-						<div class="cr-hm-scroll" bind:this={hmScrollEl}>
-							<div class="cr-hm-wrap" style="--hm-cols:{heatmapData.WEEKS}">
-								<div class="cr-hm-months" aria-hidden="true">
-									{#each heatmapData.monthLabels as m}
-										<span class="cr-hm-month">{m}</span>
-									{/each}
-								</div>
-								<div class="cr-hm-days" aria-hidden="true">
-									<span></span><span>Mon</span><span></span><span>Wed</span><span></span><span
-										>Fri</span
-									><span></span>
-								</div>
-								<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-								<!-- svelte-ignore a11y_interactive_supports_focus -->
-								<div
-									class="cr-hm-grid"
-									role="grid"
-									aria-label="53-week solve activity"
-									onmouseleave={() => (hmTooltip.visible = false)}
-								>
-									{#each heatmapData.cells as cell}
-										{#if cell.empty}
-											<span class="cr-hm-cell" data-empty="true" aria-hidden="true"></span>
-										{:else}
-											<button
-												type="button"
-												class="cr-hm-cell"
-												data-date={cell.date}
-												data-level={cell.level}
-												aria-label={cell.aria}
-												onmouseenter={(e) => cell.date && showHmTooltip(e.currentTarget, cell.date)}
-												onfocus={(e) => cell.date && showHmTooltip(e.currentTarget, cell.date)}
-												onclick={(e) => cell.date && showHmTooltip(e.currentTarget, cell.date)}
-											></button>
-										{/if}
-									{/each}
+						<div class="cr-hm-layout">
+							<div class="cr-hm-days" aria-hidden="true">
+								<span></span><span>Mon</span><span></span><span>Wed</span><span></span><span
+									>Fri</span
+								><span></span>
+							</div>
+							<div
+								class="cr-hm-scroll"
+								bind:this={hmScrollEl}
+								onscroll={() => (hmTooltip.visible = false)}
+							>
+								<div class="cr-hm-wrap" style="--hm-cols:{heatmapData.WEEKS}">
+									<div class="cr-hm-months" aria-hidden="true">
+										{#each heatmapData.monthLabels as m}
+											<span class="cr-hm-month">{m}</span>
+										{/each}
+									</div>
+									<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+									<!-- svelte-ignore a11y_interactive_supports_focus -->
+									<div
+										class="cr-hm-grid"
+										role="grid"
+										aria-label="53-week solve activity"
+										onmouseleave={() => (hmTooltip.visible = false)}
+									>
+										{#each heatmapData.cells as cell}
+											{#if cell.empty}
+												<span class="cr-hm-cell" data-empty="true" aria-hidden="true"></span>
+											{:else}
+												<button
+													type="button"
+													class="cr-hm-cell"
+													data-date={cell.date}
+													data-level={cell.level}
+													aria-label={cell.aria}
+													onmouseenter={(e) => cell.date && showHmTooltip(e.currentTarget, cell.date)}
+													onfocus={(e) => cell.date && showHmTooltip(e.currentTarget, cell.date)}
+													onclick={(e) => cell.date && showHmTooltip(e.currentTarget, cell.date)}
+												></button>
+											{/if}
+										{/each}
+									</div>
 								</div>
 							</div>
 						</div>

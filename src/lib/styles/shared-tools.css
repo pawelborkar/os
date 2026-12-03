@@ -161,7 +161,10 @@ dialog.os-dialog::backdrop {
   background: rgba(0, 0, 0, 0.22);
   padding: 0.75rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.6rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .os-note-head {
@@ -367,6 +370,8 @@ dialog.os-dialog::backdrop {
   border: 1px solid rgba(255, 255, 255, 0.08);
   font-size: 0.875rem;
   line-height: 1.55;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .os-note-preview :first-child { margin-top: 0; }
@@ -377,7 +382,8 @@ dialog.os-dialog::backdrop {
   border-radius: 8px;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: #282936;
-  overflow: hidden;
+  overflow-x: auto;
+  max-width: 100%;
   font-size: 0.82rem;
 }
 .os-note-preview pre code.hljs {
@@ -566,6 +572,7 @@ dialog.os-dialog.os-anki-dialog {
 
 .os-anki-stage {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.95rem;
 }
 
@@ -602,6 +609,7 @@ dialog.os-dialog.os-anki-dialog {
 
 .os-anki-front {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -611,6 +619,7 @@ dialog.os-dialog.os-anki-dialog {
   line-height: 1.35;
   font-weight: 700;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .os-anki-prompt {
@@ -663,6 +672,7 @@ dialog.os-dialog.os-anki-dialog {
 
 .os-anki-back {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
   outline: none;
 }
@@ -689,6 +699,7 @@ dialog.os-dialog.os-anki-dialog {
   background: rgba(59, 130, 246, 0.08);
   border: 1px solid rgba(59, 130, 246, 0.24);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.45rem;
 }
 
@@ -861,6 +872,7 @@ dialog.os-dialog.os-anki-dialog {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
 }
 
@@ -929,6 +941,7 @@ dialog.os-dialog.os-anki-dialog {
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.03);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.65rem;
 }
 
@@ -1121,15 +1134,22 @@ dialog.os-dialog.os-anki-dialog {
 }
 
 @media (max-width: 600px) {
+  dialog.os-dialog,
   dialog.os-dialog.os-anki-dialog {
     width: calc(100vw - 0.75rem);
     max-height: 94dvh;
+  }
+  .os-dialog-head {
+    padding: 0.85rem 1rem;
+  }
+  .os-dialog-body {
+    padding: 0.9rem 1rem max(1rem, env(safe-area-inset-bottom, 0px));
   }
   .os-anki-body {
     padding: 1rem;
   }
   .os-anki-footer {
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom, 0px));
   }
   .os-srs-ratings,
   .os-anki-summary-grid {
@@ -1150,6 +1170,13 @@ dialog.os-dialog.os-anki-dialog {
   }
   .os-drawer-handle {
     min-block-size: 44px;
+  }
+  .os-input,
+  .os-note-textarea,
+  .os-note-box .os-hl-editor .os-hl-backdrop,
+  .os-note-box .os-hl-editor .os-hl-backdrop code.hljs,
+  .os-note-box .os-hl-editor textarea.os-hl-input {
+    font-size: 1rem;
   }
   .os-kbd {
     display: none;
