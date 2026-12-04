@@ -2,5 +2,13 @@
 	"$schema": "./node_modules/wrangler/config-schema.json",
 	"name": "os-pawel-in",
 	"compatibility_date": "2026-12-03",
-	"pages_build_output_dir": "./build"
+	"pages_build_output_dir": "./build",
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "os-pawel-sync",
+			"database_id": "2749f959-721a-44f6-b7bb-d4c20d749761",
+			"migrations_dir": "migrations"
+		}
+	]
 }
