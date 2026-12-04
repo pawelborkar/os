@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BackupSyncDialog from '$lib/components/BackupSyncDialog.svelte';
+	import EnrollButton from '$lib/components/EnrollButton.svelte';
 	import NoteEditor from '$lib/components/NoteEditor.svelte';
 	import ReviewDialog from '$lib/components/ReviewDialog.svelte';
 	import rawPhases from '$lib/data/backendRoadmap.json';
 	import type { BackendPhase, BackendTask } from '$lib/data/types';
+	import { BACKEND_STARTER_CANDIDATES, makeBackendCardSeed } from '$lib/srs/packs';
 	import { studyStore } from '$lib/stores/study.svelte';
 	import { syncStore } from '$lib/stores/sync.svelte';
 
@@ -15,7 +17,17 @@
 	let openWeeks = $state<Record<string, boolean>>({ w1: true });
 	let openNotes = $state<Record<string, boolean>>({});
 	let reviewOpen = $state(false);
+	let reviewFocusKey = $state<string | null>(null);
 	let syncOpen = $state(false);
+
+	function openReview(cardKey: string | null = null) {
+		reviewFocusKey = cardKey;
+		reviewOpen = true;
+	}
+
+	async function enrollWeek(phase: BackendPhase, weekTitle: string, tasks: BackendTask[]) {
+		await studyStore.enrollMany(tasks.map((t) => makeBackendCardSeed(phase, weekTitle, t)));
+	}
 
 	function loadLocal() {
 		try {
@@ -74,21 +86,7 @@
 		saveLocal();
 	}
 
-	function makeCardSeed(phase: BackendPhase, weekTitle: string, task: BackendTask) {
-		return {
-			key: `backend:${task.id}`,
-			page: 'backend',
-			category: `Backend · ${phase.title}`,
-			title: task.text,
-			front: `${phase.title} · ${weekTitle}\nExplain the pattern, tradeoffs, and how you'd implement or verify: "${task.text}"`,
-			back: `Mastery target (${task.badge || 'core'}): ${task.text}`,
-			priority: task.badge === 'exit' ? 'P0' : 'P1'
-		};
-	}
-
-	const starterCandidates = PHASES.flatMap((p) =>
-		p.weeks.flatMap((w) => w.tasks.map((t) => makeCardSeed(p, w.title, t)))
-	);
+	const starterCandidates = BACKEND_STARTER_CANDIDATES;
 
 	const jsonLd = `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
@@ -150,7 +148,7 @@
 		name="robots"
 		content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"
 	/>
-	<meta name="theme-color" content="#0e0f14" />
+	<meta name="theme-color" content="#0c0d10" />
 	<link rel="canonical" href="https://os.pawel.in/backend.html" />
 	<meta property="og:type" content="website" />
 	<meta property="og:locale" content="en_US" />
@@ -184,6 +182,7 @@
 </svelte:head>
 
 <div class="backend-page">
+	<div class="page-wallpaper" aria-hidden="true"></div>
 	<a class="skip-link" href="#main-content">Skip to main content</a>
 	<div class="container">
 		<header>
@@ -198,9 +197,10 @@
 					<button
 						type="button"
 						class="os-pill-btn os-pill-btn--accent"
-						onclick={() => (reviewOpen = true)}
+						onclick={() => openReview()}
+						title="Open Daily Review flashcards (powered by FSRS)"
 					>
-						FSRS <span class="os-badge-count">{studyStore.dueCount}</span>
+						Daily Review <span class="os-badge-count">{studyStore.dueCount}</span>
 					</button>
 					<button type="button" class="os-pill-btn" onclick={() => (syncOpen = true)}>
 						Backup / Sync
@@ -237,7 +237,7 @@
 					PostgreSQL depth (SQL joins, CTEs, window functions, SQLAlchemy 2.0, Alembic migrations,
 					EXPLAIN ANALYZE indexing, N+1 fixes, asyncpg pooling, cursor pagination), and full-stack
 					Next.js + Railway/Vercel capstone delivery. Jot down Markdown notes or enroll tasks into
-					FSRS flashcards directly below.
+					Daily Review flashcards directly below.
 				</p>
 				<div class="tech-pills">
 					<span class="tech-pill">FastAPI &amp; Pydantic v2</span>
@@ -283,23 +283,36 @@
 							{@const wPct = week.tasks.length ? (wDone / week.tasks.length) * 100 : 0}
 							{@const allDone = wDone === week.tasks.length && week.tasks.length > 0}
 							{@const isOpen = Boolean(openWeeks[week.id])}
+							{@const wInSrs = week.tasks.filter((t) => studyStore.hasCard(`backend:${t.id}`)).length}
+							{@const wAllSrs = week.tasks.length > 0 && wInSrs === week.tasks.length}
 							<div class="week" class:open={isOpen} class:all-done={allDone}>
-								<h3 class="week-heading">
+								<div class="week-head-row">
+									<h3 class="week-heading">
+										<button
+											type="button"
+											class="week-header"
+											aria-expanded={isOpen}
+											onclick={() => toggleWeek(week.id)}
+										>
+											<span class="week-tag">{week.tag}</span>
+											<span class="week-title">{week.title}</span>
+											<div class="week-mini-bar">
+												<div class={`week-mini-fill fill-${phase.color}`} style="width:{wPct}%"></div>
+											</div>
+											<span class="week-stats">{wDone}/{week.tasks.length}</span>
+											<span class="week-chevron" aria-hidden="true">▾</span>
+										</button>
+									</h3>
 									<button
 										type="button"
-										class="week-header"
-										aria-expanded={isOpen}
-										onclick={() => toggleWeek(week.id)}
+										class="os-enroll-btn"
+										class:is-enrolled={wAllSrs}
+										title="Add all tasks in this week to Daily Review"
+										onclick={() => enrollWeek(phase, week.title, week.tasks)}
 									>
-										<span class="week-tag">{week.tag}</span>
-										<span class="week-title">{week.title}</span>
-										<div class="week-mini-bar">
-											<div class={`week-mini-fill fill-${phase.color}`} style="width:{wPct}%"></div>
-										</div>
-										<span class="week-stats">{wDone}/{week.tasks.length}</span>
-										<span class="week-chevron" aria-hidden="true">▾</span>
+										{wAllSrs ? `✓ Review (${wInSrs})` : `+ Review (${week.tasks.length - wInSrs})`}
 									</button>
-								</h3>
+								</div>
 								{#if isOpen}
 									<div class="week-body" style="display:block;">
 										{#each week.tasks as t}
@@ -321,6 +334,10 @@
 													{#if t.badge}
 														<span class={`badge badge-${t.badge}`}>{t.badge}</span>
 													{/if}
+													<EnrollButton
+														seed={makeBackendCardSeed(phase, week.title, t)}
+														onOpenReview={(k) => openReview(k)}
+													/>
 													<button
 														type="button"
 														class="os-note-btn"
@@ -336,7 +353,7 @@
 														scope="page"
 														page="backend"
 														title={t.text}
-														cardSeed={makeCardSeed(phase, week.title, t)}
+														cardSeed={makeBackendCardSeed(phase, week.title, t)}
 														compact={true}
 													/>
 												{/if}
@@ -378,37 +395,56 @@
 	open={reviewOpen}
 	onClose={() => (reviewOpen = false)}
 	{starterCandidates}
+	focusCardKey={reviewFocusKey}
 />
 <BackupSyncDialog open={syncOpen} onClose={() => (syncOpen = false)} onRestored={loadLocal} />
 
 <style>
 	.backend-page {
 		--type-scale: 1.25;
-		--bg: #0e0f14;
-		--surface: rgba(26, 30, 40, 0.62);
-		--surface2: rgba(31, 36, 48, 0.78);
-		--border: rgba(255, 255, 255, 0.14);
-		--text: #f8f4ee;
-		--muted: rgba(248, 244, 238, 0.68);
+		--bg: #0c0d10;
+		--surface: #181d1b;
+		--surface2: #1f2623;
+		--border: rgba(255, 255, 255, 0.08);
+		--text: #f2f3f0;
+		--muted: #9ca39f;
 		--dim: rgba(255, 255, 255, 0.08);
-		--fastapi: #79d9f7;
-		--postgres: #9ba8ff;
-		--devpulse: #ffbe6f;
-		--done-text: rgba(248, 244, 238, 0.42);
+		--fastapi: #5fd1a5;
+		--postgres: #7ba7f7;
+		--devpulse: #e89c52;
+		--done-text: rgba(242, 243, 240, 0.4);
+		--os-pill-accent-color: #8ee0bf;
+		--os-pill-accent-bg: rgba(95, 209, 165, 0.1);
+		--os-pill-accent-border: rgba(95, 209, 165, 0.34);
+		--os-pill-accent-hover-bg: rgba(95, 209, 165, 0.18);
+		--os-pill-accent-hover-border: rgba(95, 209, 165, 0.58);
+		--os-pill-badge-bg: rgba(95, 209, 165, 0.22);
 		position: relative;
 		isolation: isolate;
-		background:
-			radial-gradient(circle at 18% 18%, rgba(255, 216, 155, 0.36), transparent 22%),
-			radial-gradient(circle at 82% 16%, rgba(238, 120, 78, 0.26), transparent 18%),
-			radial-gradient(circle at 50% 78%, rgba(100, 129, 188, 0.24), transparent 24%),
-			linear-gradient(180deg, #8f9ca3 0%, #52564f 32%, #1a2024 100%);
+		background: var(--bg);
 		color: var(--text);
+		color-scheme: dark;
 		font-family: var(--os-font-sans);
 		line-height: 1.5;
 		min-height: 100vh;
 		min-height: 100dvh;
 		overflow-wrap: break-word;
 		padding: 2.25rem 1.25rem max(4rem, env(safe-area-inset-bottom, 0px));
+	}
+
+	.page-wallpaper {
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		background-color: #0c0d10;
+		background-image:
+			radial-gradient(ellipse 75% 45% at 50% -8%, rgba(255, 255, 255, 0.065), transparent 68%),
+			linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+		background-size: 100% 100%, 48px 48px, 48px 48px;
+		-webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 30%, #000 35%, transparent 100%);
+		mask-image: radial-gradient(ellipse 90% 80% at 50% 30%, #000 35%, transparent 100%);
 	}
 
 	.backend-page *,
@@ -424,13 +460,11 @@
 		margin-inline: auto;
 		padding: clamp(1.25rem, 3.5vw, 1.875rem);
 		border-radius: 34px;
-		background: linear-gradient(180deg, rgba(118, 100, 80, 0.46), rgba(46, 43, 45, 0.44));
-		border: 1px solid rgba(255, 255, 255, 0.14);
+		background: linear-gradient(180deg var(--in-oklab), #131816 0%, #0f1311 100%);
+		border: 1px solid rgba(255, 255, 255, 0.085);
 		box-shadow:
-			0 30px 80px rgba(0, 0, 0, 0.34),
-			inset 0 1px 0 rgba(255, 255, 255, 0.18);
-		backdrop-filter: blur(26px) saturate(130%);
-		-webkit-backdrop-filter: blur(26px) saturate(130%);
+			0 32px 64px -16px rgba(0, 0, 0, 0.72),
+			inset 0 1px 0 rgba(255, 255, 255, 0.08);
 	}
 
 	.skip-link {
@@ -466,20 +500,24 @@
 		min-block-size: 2.25rem;
 		padding: 0.45rem 0.875rem;
 		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		background: rgba(24, 28, 38, 0.66);
-		color: rgba(248, 244, 238, 0.75);
+		border: 1px solid rgba(255, 255, 255, 0.09);
+		background: rgba(255, 255, 255, 0.035);
+		color: var(--muted);
 		font-size: calc(0.58rem * var(--type-scale));
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		text-decoration: none;
+		transition:
+			border-color 0.15s ease,
+			background 0.15s ease,
+			color 0.15s ease;
 	}
 
 	.top-link:hover,
 	.top-link[aria-current='page'] {
 		color: var(--text);
-		border-color: rgba(121, 217, 247, 0.48);
-		background: rgba(31, 36, 48, 0.86);
+		border-color: rgba(95, 209, 165, 0.45);
+		background: rgba(95, 209, 165, 0.1);
 	}
 
 	.header {
@@ -607,9 +645,9 @@
 		font-size: calc(0.55rem * var(--type-scale));
 		padding: 0.25rem 0.6rem;
 		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.12);
-		background: rgba(14, 15, 20, 0.45);
-		color: rgba(248, 244, 238, 0.78);
+		border: 1px solid rgba(255, 255, 255, 0.09);
+		background: rgba(11, 14, 13, 0.55);
+		color: rgba(242, 243, 240, 0.82);
 	}
 
 	.phase-nav {
@@ -625,6 +663,15 @@
 		border: 1px solid var(--border);
 		background: var(--surface);
 		text-decoration: none;
+		transition:
+			border-color 0.15s ease,
+			background 0.15s ease,
+			transform 0.15s ease;
+	}
+	.phase-link:hover {
+		border-color: rgba(95, 209, 165, 0.36);
+		background: var(--surface2);
+		transform: translateY(-2px);
 	}
 	.phase-link-kicker {
 		display: block;
@@ -698,13 +745,22 @@
 		margin-bottom: 0.5rem;
 		overflow: hidden;
 		background: var(--surface);
+		transition: border-color 0.15s ease;
 	}
 	.week.all-done {
-		border-color: rgba(121, 217, 247, 0.28);
+		border-color: rgba(95, 209, 165, 0.34);
+	}
+	.week-head-row {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding-right: 0.75rem;
 	}
 	.week-heading {
 		margin: 0;
 		font: inherit;
+		flex: 1 1 0;
+		min-width: 0;
 	}
 	.week-header {
 		width: 100%;
@@ -801,14 +857,14 @@
 	.task.checked .task-cb {
 		background: var(--fastapi);
 		border-color: var(--fastapi);
-		color: #000;
+		color: #09090b;
 	}
 	.task.checked .task-cb::after {
 		content: '✓';
 	}
 	.task-text {
 		font-size: calc(0.6875rem * var(--type-scale));
-		color: rgba(248, 244, 238, 0.92);
+		color: rgba(248, 250, 252, 0.92);
 		line-height: 1.55;
 		flex: 1 1 0;
 		min-width: 0;
@@ -829,19 +885,19 @@
 		text-transform: uppercase;
 	}
 	.badge-output {
-		color: var(--devpulse);
-		border: 1px solid rgba(255, 190, 111, 0.3);
-		background: rgba(255, 190, 111, 0.08);
+		color: #f0b172;
+		border: 1px solid rgba(232, 156, 82, 0.34);
+		background: rgba(232, 156, 82, 0.1);
 	}
 	.badge-resource {
-		color: var(--postgres);
-		border: 1px solid rgba(155, 168, 255, 0.3);
-		background: rgba(155, 168, 255, 0.08);
+		color: #9cbcf9;
+		border: 1px solid rgba(123, 167, 247, 0.34);
+		background: rgba(123, 167, 247, 0.1);
 	}
 	.badge-exit {
-		color: var(--fastapi);
-		border: 1px solid rgba(121, 217, 247, 0.3);
-		background: rgba(121, 217, 247, 0.08);
+		color: #8ee0bf;
+		border: 1px solid rgba(95, 209, 165, 0.34);
+		background: rgba(95, 209, 165, 0.1);
 	}
 
 	.apply-banner {
@@ -878,19 +934,28 @@
 		text-transform: uppercase;
 		padding: 0.7rem 1.15rem;
 		border-radius: 999px;
-		background: rgba(24, 28, 38, 0.72);
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		color: rgba(248, 244, 238, 0.8);
+		background: rgba(255, 255, 255, 0.045);
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		color: var(--muted);
 		cursor: pointer;
 		display: block;
 		margin: 0 auto 2.5rem;
+		transition:
+			border-color 0.15s ease,
+			color 0.15s ease,
+			background 0.15s ease;
+	}
+	.reset-btn:hover {
+		color: var(--text);
+		border-color: rgba(251, 113, 133, 0.4);
+		background: rgba(251, 113, 133, 0.08);
 	}
 
 	.footer {
 		border-top: 1px solid rgba(255, 255, 255, 0.08);
 		padding-top: 1.125rem;
 		font-size: calc(0.5625rem * var(--type-scale));
-		color: rgba(248, 244, 238, 0.56);
+		color: rgba(161, 161, 170, 0.75);
 		text-align: center;
 	}
 	.footer-links {
@@ -901,7 +966,10 @@
 		margin-top: 0.35rem;
 	}
 	.footer-links a {
-		color: rgba(248, 244, 238, 0.72);
+		color: var(--muted);
 		text-decoration: none;
+	}
+	.footer-links a:hover {
+		color: var(--text);
 	}
 </style>

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BackupSyncDialog from '$lib/components/BackupSyncDialog.svelte';
+	import EnrollButton from '$lib/components/EnrollButton.svelte';
 	import NoteEditor from '$lib/components/NoteEditor.svelte';
 	import ReviewDialog from '$lib/components/ReviewDialog.svelte';
 	import rawAi from '$lib/data/aiRoadmap.json';
 	import type { AiDayEntry } from '$lib/data/types';
+	import { AI_STARTER_CANDIDATES, makeAiCardSeed } from '$lib/srs/packs';
 	import { studyStore } from '$lib/stores/study.svelte';
 	import { syncStore } from '$lib/stores/sync.svelte';
 
@@ -20,7 +22,13 @@
 	let stateMap = $state<Record<number, DayState>>({});
 	let openNotes = $state<Record<number, boolean>>({});
 	let reviewOpen = $state(false);
+	let reviewFocusKey = $state<string | null>(null);
 	let syncOpen = $state(false);
+
+	function openReview(cardKey: string | null = null) {
+		reviewFocusKey = cardKey;
+		reviewOpen = true;
+	}
 
 	function loadLocal() {
 		try {
@@ -118,17 +126,7 @@
 		prep: 'PREP'
 	};
 
-	const starterCandidates = activeDays
-		.filter((d) => d.id && (d.tag === 'learn' || d.tag === 'prep'))
-		.map((d) => ({
-			key: `ai-roadmap:day-${d.id}`,
-			page: 'ai-product-engineer',
-			category: 'AI Product Engineer',
-			title: `${d.num}: ${d.task}`,
-			front: d.sub || d.task || '',
-			back: `${d.task}\n${d.sub || ''}`,
-			priority: 'P0'
-		}));
+	const starterCandidates = AI_STARTER_CANDIDATES;
 
 	const jsonLd = `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
@@ -192,7 +190,7 @@
 		name="robots"
 		content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"
 	/>
-	<meta name="theme-color" content="#0d1117" />
+	<meta name="theme-color" content="#0c0d10" />
 	<link rel="canonical" href="https://os.pawel.in/ai-product-engineer.html" />
 	<meta property="og:type" content="website" />
 	<meta property="og:locale" content="en_US" />
@@ -236,9 +234,10 @@
 					<button
 						type="button"
 						class="os-pill-btn os-pill-btn--accent"
-						onclick={() => (reviewOpen = true)}
+						onclick={() => openReview()}
+						title="Open Daily Review flashcards (powered by FSRS)"
 					>
-						FSRS <span class="os-badge-count">{studyStore.dueCount}</span>
+						Daily Review <span class="os-badge-count">{studyStore.dueCount}</span>
 					</button>
 					<button type="button" class="os-pill-btn" onclick={() => (syncOpen = true)}>
 						Backup / Sync
@@ -248,7 +247,7 @@
 
 			<p class="eyebrow">// AI Product Engineer Roadmap · 2026</p>
 			<h1 class="hero-title">
-				AI Product Engineer:<br />From indie dev to <span style="color:#c8f135;">hired.</span>
+				AI Product Engineer:<br />From indie dev to <span class="hero-highlight">hired.</span>
 			</h1>
 			<p class="hero-desc">
 				This six-week AI product engineer roadmap turns a scattered startup job search into a
@@ -267,19 +266,19 @@
 		<main id="main-content" tabindex="-1">
 			<div class="stats-grid">
 				<div class="stat-card">
-					<div class="stat-num" style="color:#c8f135;">{doneCount}</div>
+					<div class="stat-num" style="color:var(--ai-sage);">{doneCount}</div>
 					<div class="stat-lbl">Days done</div>
 				</div>
 				<div class="stat-card">
-					<div class="stat-num" style="color:#f0f0f0;">42</div>
+					<div class="stat-num" style="color:var(--ai-text);">42</div>
 					<div class="stat-lbl">Total days</div>
 				</div>
 				<div class="stat-card">
-					<div class="stat-num" style="color:#35c8f1;">{inprogCount}</div>
+					<div class="stat-num" style="color:var(--ai-cerulean);">{inprogCount}</div>
 					<div class="stat-lbl">In progress</div>
 				</div>
 				<div class="stat-card">
-					<div class="stat-num" style="color:#f1c135;">{pct}%</div>
+					<div class="stat-num" style="color:var(--ai-coral);">{pct}%</div>
 					<div class="stat-lbl">Complete</div>
 				</div>
 			</div>
@@ -287,7 +286,7 @@
 			<div class="prog-wrap">
 				<div class="prog-head">
 					<span>Overall progress</span>
-					<span style="color:#c8f135;">{doneCount} / {activeDays.length} active days</span>
+					<span style="color:var(--ai-coral);">{doneCount} / {activeDays.length} active days</span>
 				</div>
 				<div class="progress-track">
 					<div class="progress-fill" style="width:{pct}%"></div>
@@ -427,6 +426,10 @@
 												>
 											{/if}
 											{#if !isOff}
+												<EnrollButton
+													seed={makeAiCardSeed(day)}
+													onOpenReview={(k) => openReview(k)}
+												/>
 												<button
 													type="button"
 													class="os-note-btn"
@@ -457,6 +460,7 @@
 											scope="page"
 											page="ai-product-engineer"
 											title={`${day.num}: ${day.task}`}
+											cardSeed={makeAiCardSeed(day)}
 											compact={true}
 										/>
 									{/if}
@@ -485,15 +489,36 @@
 	open={reviewOpen}
 	onClose={() => (reviewOpen = false)}
 	{starterCandidates}
+	focusCardKey={reviewFocusKey}
 />
 <BackupSyncDialog open={syncOpen} onClose={() => (syncOpen = false)} onRestored={loadLocal} />
 
 <style>
 	.ai-page {
+		--ai-bg: #0c0d10;
+		--ai-surface: #181614;
+		--ai-surface-hover: #211e1b;
+		--ai-border: rgba(245, 241, 234, 0.085);
+		--ai-text: #f5f1ea;
+		--ai-muted: #9f988e;
+		--ai-coral: #f0714d;
+		--ai-ochre: #e5b54f;
+		--ai-cerulean: #6ea8e5;
+		--ai-sage: #7ec98f;
+		--ai-plum: #d688a8;
+		--ai-amber: #e8915a;
+		--os-pill-accent-color: #f6a48c;
+		--os-pill-accent-bg: rgba(240, 113, 77, 0.11);
+		--os-pill-accent-border: rgba(240, 113, 77, 0.36);
+		--os-pill-accent-hover-bg: rgba(240, 113, 77, 0.19);
+		--os-pill-accent-hover-border: rgba(240, 113, 77, 0.62);
+		--os-pill-badge-bg: rgba(240, 113, 77, 0.24);
 		position: relative;
+		isolation: isolate;
 		font-family: var(--os-font-sans);
-		background: #0d1117;
-		color: #f0f0f0;
+		background: var(--ai-bg);
+		color: var(--ai-text);
+		color-scheme: dark;
 		min-height: 100vh;
 		min-height: 100dvh;
 		overflow-wrap: break-word;
@@ -509,8 +534,8 @@
 		left: 1rem;
 		top: -4rem;
 		padding: 0.5rem 0.875rem;
-		background: #c8f135;
-		color: #0d1117;
+		background: var(--ai-coral);
+		color: #100f0e;
 		font-size: 0.75rem;
 		font-weight: 600;
 		letter-spacing: 0.08em;
@@ -527,34 +552,18 @@
 		inset: 0;
 		overflow: hidden;
 		pointer-events: none;
-		z-index: 0;
+		z-index: -1;
+		background-color: #0c0d10;
+		background-image:
+			radial-gradient(ellipse 75% 45% at 50% -8%, rgba(255, 255, 255, 0.065), transparent 68%),
+			linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+		background-size: 100% 100%, 48px 48px, 48px 48px;
+		-webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 30%, #000 35%, transparent 100%);
+		mask-image: radial-gradient(ellipse 90% 80% at 50% 30%, #000 35%, transparent 100%);
 	}
 	.bg-orb {
-		position: absolute;
-		border-radius: 50%;
-		filter: blur(80px);
-		opacity: 0.18;
-	}
-	.orb-lime {
-		width: 24rem;
-		height: 24rem;
-		background: #a3e635;
-		top: -80px;
-		left: -60px;
-	}
-	.orb-cyan {
-		width: 20rem;
-		height: 20rem;
-		background: #22d3ee;
-		top: 30%;
-		right: -40px;
-	}
-	.orb-purple {
-		width: 16rem;
-		height: 16rem;
-		background: #a855f7;
-		bottom: 20%;
-		left: 30%;
+		display: none;
 	}
 	.page-shell {
 		position: relative;
@@ -576,25 +585,29 @@
 		min-block-size: 2.25rem;
 		padding: 0.4rem 0.85rem;
 		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.12);
-		background: rgba(255, 255, 255, 0.04);
-		color: rgba(255, 255, 255, 0.68);
+		border: 1px solid var(--ai-border);
+		background: #171513;
+		color: var(--ai-muted);
 		font-size: 0.75rem;
 		letter-spacing: 0.06em;
 		text-transform: uppercase;
 		text-decoration: none;
+		transition:
+			border-color 0.15s ease,
+			background 0.15s ease,
+			color 0.15s ease;
 	}
 	.top-link:hover,
 	.top-link[aria-current='page'] {
-		color: #f0f0f0;
-		border-color: rgba(200, 241, 53, 0.45);
-		background: rgba(200, 241, 53, 0.08);
+		color: var(--ai-text);
+		border-color: rgba(240, 113, 77, 0.48);
+		background: rgba(240, 113, 77, 0.12);
 	}
 	.eyebrow {
 		font-size: 0.75rem;
 		letter-spacing: 0.18em;
 		text-transform: uppercase;
-		color: #c8f135;
+		color: var(--ai-coral);
 		margin: 0 0 0.75rem;
 	}
 	.hero-title {
@@ -604,11 +617,15 @@
 		letter-spacing: -0.03em;
 		margin: 0 0 1rem;
 	}
+	.hero-highlight {
+		color: var(--ai-coral);
+		font-style: italic;
+	}
 	.hero-desc {
 		max-width: 42rem;
 		font-size: 0.92rem;
 		line-height: 1.75;
-		color: rgba(255, 255, 255, 0.68);
+		color: var(--ai-muted);
 		margin: 0;
 	}
 	.meta-pills {
@@ -618,12 +635,12 @@
 		margin-top: 1rem;
 	}
 	.glass-pill {
-		background: rgba(255, 255, 255, 0.06);
-		border: 1px solid rgba(255, 255, 255, 0.1);
+		background: #181614;
+		border: 1px solid var(--ai-border);
 		padding: 0.375rem 0.75rem;
 		border-radius: 999px;
 		font-size: 0.75rem;
-		color: rgba(255, 255, 255, 0.7);
+		color: rgba(245, 241, 234, 0.78);
 	}
 	.stats-grid {
 		display: grid;
@@ -637,11 +654,12 @@
 		}
 	}
 	.stat-card {
-		background: rgba(255, 255, 255, 0.05);
-		border: 1px solid rgba(255, 255, 255, 0.09);
-		border-radius: 12px;
+		background: var(--ai-surface);
+		border: 1px solid var(--ai-border);
+		border-radius: 14px;
 		padding: 1rem;
 		text-align: center;
+		box-shadow: inset 0 1px 0 rgba(255, 248, 238, 0.05);
 	}
 	.stat-num {
 		font-size: 1.875rem;
@@ -652,7 +670,7 @@
 		font-size: 0.72rem;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
-		color: rgba(255, 255, 255, 0.5);
+		color: var(--ai-muted);
 	}
 	.prog-wrap {
 		margin-bottom: 2rem;
@@ -661,27 +679,28 @@
 		display: flex;
 		justify-content: space-between;
 		font-size: 0.75rem;
-		color: rgba(255, 255, 255, 0.55);
+		color: var(--ai-muted);
 		margin-bottom: 0.5rem;
 	}
 	.progress-track {
-		background: rgba(255, 255, 255, 0.07);
+		background: rgba(245, 241, 234, 0.08);
 		border-radius: 99px;
 		height: 5px;
 		overflow: hidden;
 	}
 	.progress-fill {
 		height: 100%;
-		background: linear-gradient(90deg, #c8f135, #35c8f1);
+		background: linear-gradient(90deg var(--in-oklab), var(--ai-coral), var(--ai-ochre));
 		border-radius: 99px;
 		transition: width 0.4s ease;
 	}
 	.intro-card {
-		background: rgba(255, 255, 255, 0.03);
-		border: 1px solid rgba(255, 255, 255, 0.08);
-		border-radius: 12px;
+		background: var(--ai-surface);
+		border: 1px solid var(--ai-border);
+		border-radius: 14px;
 		padding: 1.25rem;
 		margin-bottom: 2rem;
+		box-shadow: inset 0 1px 0 rgba(255, 248, 238, 0.05);
 	}
 	.intro-row {
 		display: flex;
@@ -698,7 +717,7 @@
 	.intro-p {
 		font-size: 0.875rem;
 		line-height: 1.75;
-		color: rgba(255, 255, 255, 0.68);
+		color: var(--ai-muted);
 		margin: 0;
 	}
 	.seo-topics {
@@ -711,9 +730,9 @@
 		font-size: 0.75rem;
 		padding: 0.3rem 0.65rem;
 		border-radius: 999px;
-		background: rgba(255, 255, 255, 0.04);
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		color: rgba(255, 255, 255, 0.72);
+		background: #12110f;
+		border: 1px solid var(--ai-border);
+		color: rgba(245, 241, 234, 0.8);
 	}
 	.phase-nav {
 		display: grid;
@@ -725,13 +744,23 @@
 		display: block;
 		text-decoration: none;
 		padding: 1rem 1.125rem;
-		border-radius: 12px;
-		border: 1px solid rgba(255, 255, 255, 0.08);
-		background: rgba(255, 255, 255, 0.025);
+		border-radius: 14px;
+		border: 1px solid var(--ai-border);
+		background: var(--ai-surface);
+		box-shadow: inset 0 1px 0 rgba(255, 248, 238, 0.04);
+		transition:
+			border-color 0.15s ease,
+			background 0.15s ease,
+			transform 0.15s ease;
+	}
+	.phase-link:hover {
+		border-color: rgba(240, 113, 77, 0.4);
+		background: var(--ai-surface-hover);
+		transform: translateY(-2px);
 	}
 	.phase-link-kicker {
 		display: block;
-		color: rgba(255, 255, 255, 0.48);
+		color: var(--ai-muted);
 		font-size: 0.68rem;
 		letter-spacing: 0.16em;
 		text-transform: uppercase;
@@ -739,24 +768,25 @@
 	}
 	.phase-link-title {
 		display: block;
-		color: #f0f0f0;
+		color: var(--ai-text);
 		font-size: 1rem;
 		font-weight: 600;
 		margin-bottom: 0.35rem;
 	}
 	.phase-link-meta {
 		display: block;
-		color: rgba(255, 255, 255, 0.58);
+		color: var(--ai-muted);
 		font-size: 0.78rem;
 		line-height: 1.65;
 	}
 	.project-card {
-		background: rgba(53, 200, 241, 0.05);
-		border: 1px solid rgba(53, 200, 241, 0.15);
-		border-top: 2px solid rgba(53, 200, 241, 0.5);
-		border-radius: 12px;
+		background: #191513;
+		border: 1px solid rgba(240, 113, 77, 0.22);
+		border-top: 2px solid var(--ai-coral);
+		border-radius: 14px;
 		padding: 1.25rem;
 		margin-bottom: 2rem;
+		box-shadow: inset 0 1px 0 rgba(255, 248, 238, 0.05);
 	}
 	.proj-grid {
 		display: grid;
@@ -767,7 +797,7 @@
 		font-size: 0.75rem;
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
-		color: #35c8f1;
+		color: var(--ai-coral);
 		margin: 0 0 0.75rem;
 	}
 	.proj-ul {
@@ -777,16 +807,16 @@
 		display: grid;
 		gap: 0.5rem;
 		font-size: 0.875rem;
-		color: rgba(255, 255, 255, 0.72);
+		color: rgba(245, 241, 234, 0.8);
 	}
 	.phase-section {
 		margin-bottom: 1.75rem;
 	}
 	.phase-header {
-		background: rgba(255, 255, 255, 0.04);
-		border: 1px solid rgba(255, 255, 255, 0.09);
-		border-left: 2px solid rgba(200, 241, 53, 0.7);
-		border-radius: 0.5rem;
+		background: var(--ai-surface);
+		border: 1px solid var(--ai-border);
+		border-left: 2px solid var(--ai-coral);
+		border-radius: 10px;
 		padding: 0.75rem 1rem;
 		display: flex;
 		align-items: center;
@@ -798,10 +828,10 @@
 		letter-spacing: 0.1em;
 		text-transform: uppercase;
 		padding: 0.25rem 0.5rem;
-		border-radius: 0.25rem;
-		background: rgba(200, 241, 53, 0.1);
-		border: 1px solid rgba(200, 241, 53, 0.2);
-		color: #c8f135;
+		border-radius: 0.35rem;
+		background: rgba(240, 113, 77, 0.12);
+		border: 1px solid rgba(240, 113, 77, 0.28);
+		color: #f6a48c;
 	}
 	.phase-h2 {
 		font-size: 1rem;
@@ -811,24 +841,24 @@
 	.phase-goal {
 		margin-left: auto;
 		font-size: 0.75rem;
-		color: rgba(255, 255, 255, 0.52);
+		color: var(--ai-muted);
 	}
 	.phase-summary {
 		margin: 0.625rem 0 1rem;
-		color: rgba(255, 255, 255, 0.62);
+		color: var(--ai-muted);
 		font-size: 0.875rem;
 		line-height: 1.7;
 	}
 	.glass-row {
-		background: rgba(255, 255, 255, 0.035);
-		border: 1px solid rgba(255, 255, 255, 0.07);
-		border-radius: 0.5rem;
+		background: var(--ai-surface);
+		border: 1px solid var(--ai-border);
+		border-radius: 10px;
 		padding: 0.75rem 1rem;
 		margin-bottom: 0.5rem;
 	}
 	.glass-row.done {
-		background: rgba(200, 241, 53, 0.04);
-		border-color: rgba(200, 241, 53, 0.12);
+		background: rgba(126, 201, 143, 0.055);
+		border-color: rgba(126, 201, 143, 0.22);
 	}
 	.glass-row.done .task-text {
 		text-decoration: line-through;
@@ -854,7 +884,7 @@
 	}
 	.day-num {
 		font-size: 0.75rem;
-		color: rgba(255, 255, 255, 0.45);
+		color: var(--ai-muted);
 	}
 	.task-col {
 		flex: 1 1 0;
@@ -867,7 +897,7 @@
 	.task-sub {
 		font-size: 0.75rem;
 		line-height: 1.6;
-		color: rgba(255, 255, 255, 0.52);
+		color: var(--ai-muted);
 	}
 	.custom-check {
 		position: relative;
@@ -875,23 +905,23 @@
 		height: 22px;
 		min-width: 22px;
 		border-radius: 6px;
-		border: 1px solid rgba(255, 255, 255, 0.28);
-		background: rgba(255, 255, 255, 0.05);
+		border: 1px solid rgba(245, 241, 234, 0.24);
+		background: rgba(245, 241, 234, 0.04);
 		cursor: pointer;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 	}
 	.custom-check.checked {
-		background: rgba(200, 241, 53, 0.2);
-		border-color: rgba(200, 241, 53, 0.6);
+		background: rgba(126, 201, 143, 0.18);
+		border-color: rgba(126, 201, 143, 0.65);
 	}
 	.custom-check.checked::after {
 		content: '';
 		width: 10px;
 		height: 6px;
-		border-left: 2px solid #c8f135;
-		border-bottom: 2px solid #c8f135;
+		border-left: 2px solid var(--ai-sage);
+		border-bottom: 2px solid var(--ai-sage);
 		transform: rotate(-45deg) translateY(-1px);
 	}
 	.status-col {
@@ -901,9 +931,9 @@
 		flex-shrink: 0;
 	}
 	.status-select {
-		background: rgba(255, 255, 255, 0.06);
-		border: 1px solid rgba(255, 255, 255, 0.14);
-		color: rgba(255, 255, 255, 0.85);
+		background: #12110f;
+		border: 1px solid rgba(245, 241, 234, 0.14);
+		color: rgba(245, 241, 234, 0.9);
 		border-radius: 8px;
 		padding: 0.35rem 0.65rem;
 		font: inherit;
@@ -911,20 +941,20 @@
 		min-block-size: 2.25rem;
 	}
 	.status-select option {
-		background: #1a1f2e;
-		color: #e8e8e8;
+		background: #181614;
+		color: #f5f1ea;
 	}
 	.status-inprog {
-		border-color: rgba(241, 193, 53, 0.5);
-		color: #f1c135;
+		border-color: rgba(229, 181, 79, 0.55);
+		color: #f0ca75;
 	}
 	.status-done2 {
-		border-color: rgba(200, 241, 53, 0.5);
-		color: #c8f135;
+		border-color: rgba(126, 201, 143, 0.55);
+		color: #9ddcb0;
 	}
 	.status-skip {
-		border-color: rgba(255, 100, 100, 0.4);
-		color: rgba(255, 130, 130, 0.85);
+		border-color: rgba(240, 113, 77, 0.45);
+		color: #f6a48c;
 	}
 	.tag {
 		font-size: 0.68rem;
@@ -936,43 +966,43 @@
 		white-space: nowrap;
 	}
 	.tag-build {
-		background: rgba(200, 241, 53, 0.1);
-		border: 1px solid rgba(200, 241, 53, 0.25);
-		color: #c8f135;
+		background: rgba(126, 201, 143, 0.11);
+		border: 1px solid rgba(126, 201, 143, 0.28);
+		color: #9ddcb0;
 	}
 	.tag-learn {
-		background: rgba(53, 200, 241, 0.1);
-		border: 1px solid rgba(53, 200, 241, 0.25);
-		color: #35c8f1;
+		background: rgba(110, 168, 229, 0.11);
+		border: 1px solid rgba(110, 168, 229, 0.28);
+		color: #9ac3ef;
 	}
 	.tag-ship {
-		background: rgba(241, 193, 53, 0.1);
-		border: 1px solid rgba(241, 193, 53, 0.25);
-		color: #f1c135;
+		background: rgba(229, 181, 79, 0.11);
+		border: 1px solid rgba(229, 181, 79, 0.28);
+		color: #f0ca75;
 	}
 	.tag-apply {
-		background: rgba(241, 53, 200, 0.1);
-		border: 1px solid rgba(241, 53, 200, 0.25);
-		color: #f135c8;
+		background: rgba(214, 136, 168, 0.12);
+		border: 1px solid rgba(214, 136, 168, 0.28);
+		color: #e6acc4;
 	}
 	.tag-off {
-		background: rgba(255, 255, 255, 0.04);
-		border: 1px solid rgba(255, 255, 255, 0.08);
-		color: rgba(255, 255, 255, 0.45);
+		background: rgba(245, 241, 234, 0.04);
+		border: 1px solid rgba(245, 241, 234, 0.08);
+		color: var(--ai-muted);
 	}
 	.tag-prep {
-		background: rgba(241, 136, 53, 0.1);
-		border: 1px solid rgba(241, 136, 53, 0.25);
-		color: #f18835;
+		background: rgba(232, 145, 90, 0.12);
+		border: 1px solid rgba(232, 145, 90, 0.28);
+		color: #f2b185;
 	}
 	.tag-milestone {
-		background: rgba(200, 241, 53, 0.08);
-		border: 1px solid rgba(200, 241, 53, 0.2);
-		color: #c8f135;
+		background: rgba(240, 113, 77, 0.11);
+		border: 1px solid rgba(240, 113, 77, 0.28);
+		color: #f6a48c;
 	}
 	.milestone-row {
-		background: rgba(200, 241, 53, 0.04);
-		border: 1px solid rgba(200, 241, 53, 0.18);
+		background: #191513;
+		border: 1px solid rgba(240, 113, 77, 0.22);
 		border-radius: 10px;
 		padding: 0.75rem 1rem;
 		margin: 0.5rem 0 1rem;
@@ -983,19 +1013,19 @@
 	}
 	.milestone-txt {
 		font-size: 0.875rem;
-		color: #c8f135;
-		opacity: 0.88;
+		color: #f6a48c;
+		opacity: 0.94;
 	}
 	.site-footer {
 		margin-top: 2.25rem;
 		padding-top: 1.25rem;
-		border-top: 1px solid rgba(255, 255, 255, 0.1);
+		border-top: 1px solid rgba(245, 241, 234, 0.08);
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem 1.25rem;
-		color: rgba(255, 255, 255, 0.58);
+		color: var(--ai-muted);
 		font-size: 0.8rem;
 	}
 	.footer-links {
@@ -1004,8 +1034,11 @@
 		gap: 0.6rem 1rem;
 	}
 	.footer-links a {
-		color: rgba(255, 255, 255, 0.68);
+		color: var(--ai-muted);
 		text-decoration: none;
+	}
+	.footer-links a:hover {
+		color: var(--ai-text);
 	}
 	@media (max-width: 38em) {
 		.row-top {

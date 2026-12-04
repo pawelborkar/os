@@ -1,6 +1,6 @@
 import { Marked, type Tokens } from 'marked';
 import DOMPurify from 'dompurify';
-import { escapeHljsHtml, highlightCode } from './highlight';
+import { escapeHljsHtml, highlightCode, sanitizeHljsMarkup } from './highlight';
 
 const markdownParser = new Marked({
 	gfm: true,
@@ -32,6 +32,20 @@ export function renderSafeMarkdown(markdown: string): string {
 		FORBID_TAGS: ['style', 'script', 'iframe', 'object', 'embed', 'form'],
 		FORBID_ATTR: ['style', 'onerror', 'onload', 'onclick']
 	});
+}
+
+/**
+ * Render note preview for either Markdown (with auto-detected fenced code blocks)
+ * or a directly detected/selected code language.
+ */
+export function renderNotePreview(source: string, language: string = 'markdown'): string {
+	if (!source.trim()) return '';
+	if (language === 'markdown') {
+		return renderSafeMarkdown(source);
+	}
+	const { html, language: resolved } = highlightCode(source, language, { autoDetect: false });
+	const safe = sanitizeHljsMarkup(html);
+	return `<pre><code class="hljs language-${escapeHljsHtml(resolved)}">${safe}</code></pre>`;
 }
 
 /**

@@ -566,6 +566,41 @@
       padding: 0 20px 14px;
       border-top: 1px solid var(--cr-border);
     }
+    .cr-btn--review {
+      border-color: rgba(59, 130, 246, 0.42);
+      background: rgba(59, 130, 246, 0.14);
+    }
+    .cr-review-banner {
+      margin-top: 14px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      border-color: rgba(59, 130, 246, 0.32);
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.12), rgba(52, 211, 153, 0.06));
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 16px;
+    }
+    .cr-review-banner-copy {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+    .cr-review-banner-copy strong {
+      font-size: 13.5px;
+      color: var(--cr-text);
+    }
+    .cr-review-banner-copy span {
+      font-size: 12px;
+      color: var(--cr-secondary);
+    }
+    .cr-review-banner-actions {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
     
     /* Layouts and Responsiveness */
     .cr-app[data-layout="embedded"] { display: block; padding: 0; min-height: 0; background: transparent; overflow: visible; }

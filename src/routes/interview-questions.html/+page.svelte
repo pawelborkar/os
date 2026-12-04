@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BackupSyncDialog from '$lib/components/BackupSyncDialog.svelte';
+	import EnrollButton from '$lib/components/EnrollButton.svelte';
 	import NoteEditor from '$lib/components/NoteEditor.svelte';
 	import ReviewDialog from '$lib/components/ReviewDialog.svelte';
 	import {
@@ -84,7 +85,7 @@
 	let category = $state('all');
 	let format = $state<'all' | 'theory' | 'concept' | 'output' | 'coding'>('all');
 	let priority = $state('all');
-	let status = $state<'all' | 'todo' | 'done' | 'notes'>('all');
+	let status = $state<'all' | 'todo' | 'done' | 'notes' | 'due' | 'srs'>('all');
 	let search = $state('');
 	let dsaDiff = $state('all');
 	let dsaTech = $state('all');
@@ -130,7 +131,25 @@
 
 	// Dialogs
 	let reviewOpen = $state(false);
+	let reviewTab = $state<'review' | 'deck' | 'stats'>('review');
+	let reviewFocusKey = $state<string | null>(null);
+	let dueBannerDismissed = $state(false);
 	let syncOpen = $state(false);
+
+	function openReviewDialog(tab: 'review' | 'deck' | 'stats' = 'review', cardKey: string | null = null) {
+		reviewTab = tab;
+		reviewFocusKey = cardKey;
+		reviewOpen = true;
+	}
+
+	async function enrollModule(mod: QuestionModule, items: FlattenedQuestion[]) {
+		const added = await studyStore.enrollMany(items.map(questionToCardSeed));
+		if (added > 0) {
+			showToast(`Added ${added} card${added === 1 ? '' : 's'} from ${mod.name} to Daily Review`);
+		} else {
+			showToast(`All shown questions in ${mod.name} are already in Daily Review`);
+		}
+	}
 
 	// Concept queue state
 	const queueBank = allQuestions.filter((item) => item.kind === 'concept');
@@ -495,6 +514,8 @@
 				if (status === 'done' && !isChecked(item)) return false;
 				if (status === 'todo' && isChecked(item)) return false;
 				if (status === 'notes' && !noteText.trim()) return false;
+				if (status === 'due' && !studyStore.isDue(item.pKey)) return false;
+				if (status === 'srs' && !studyStore.hasCard(item.pKey)) return false;
 
 				if (dsaMode) {
 					if (dsaDiff !== 'all' && item.difficulty !== dsaDiff) return false;
@@ -1245,11 +1266,11 @@
 						type="button"
 						class="cr-side-pill"
 						onclick={() => {
-							reviewOpen = true;
+							openReviewDialog('review');
 							mobileSidebarOpen = false;
 						}}
 					>
-						FSRS Due: <strong>{studyStore.dueCount}</strong>
+						Daily Review: <strong>{studyStore.dueCount}</strong>
 					</button>
 					<button
 						type="button"
@@ -1259,7 +1280,7 @@
 							mobileSidebarOpen = false;
 						}}
 					>
-						Backup / Gist
+						Backup / Cloud
 					</button>
 				</div>
 
@@ -1403,13 +1424,13 @@
 				<div class="cr-toolbar-right">
 					<button
 						type="button"
-						class="cr-btn cr-btn--sm"
-						onclick={() => (reviewOpen = true)}
-						aria-label={`FSRS Flashcards (${studyStore.dueCount} due)`}
-						title="Open FSRS Spaced Repetition Flashcards"
+						class="cr-btn cr-btn--sm cr-btn--review"
+						onclick={() => openReviewDialog('review')}
+						aria-label={`Daily Review (${studyStore.dueCount} due)`}
+						title="Open Daily Review flashcards (powered by FSRS)"
 					>
 						<svg class="cr-ico cr-ico--sm" aria-hidden="true"><use href="#cr-i-cards" /></svg>
-						<span class="cr-btn-label">FSRS</span>
+						<span class="cr-btn-label">Daily Review</span>
 						<span class="cr-btn-count">({studyStore.dueCount})</span>
 					</button>
 					<button
@@ -1426,8 +1447,8 @@
 						type="button"
 						class="cr-btn cr-btn--sm"
 						onclick={() => (syncOpen = true)}
-						aria-label="Backup & GitHub Gist Sync"
-						title="JSON Backup & GitHub Gist Sync"
+						aria-label="Backup & Cloud Sync"
+						title="JSON Backup & Cloudflare D1 Sync"
 					>
 						<svg class="cr-ico cr-ico--sm" aria-hidden="true"><use href="#cr-i-sync" /></svg>
 						<span class="cr-btn-label">Sync</span>
@@ -1478,6 +1499,43 @@
 							{/if}
 						</div>
 					</div>
+
+					{#if studyStore.dueCount > 0 && !dueBannerDismissed}
+						<section class="cr-review-banner cr-glass" aria-label="Daily Review reminder">
+							<div class="cr-review-banner-copy">
+								<strong>
+									{studyStore.dueCount} flashcard{studyStore.dueCount === 1 ? '' : 's'} due for Daily Review
+								</strong>
+								<span>
+									~{Math.max(1, Math.ceil(studyStore.dueCount * 0.4))} min · FSRS spaces reviews right before you forget
+								</span>
+							</div>
+							<div class="cr-review-banner-actions">
+								<button
+									type="button"
+									class="cr-btn cr-btn--sm cr-btn--primary"
+									onclick={() => openReviewDialog('review')}
+								>
+									Start Daily Review →
+								</button>
+								<button
+									type="button"
+									class="cr-btn cr-btn--sm"
+									onclick={() => openReviewDialog('deck')}
+								>
+									Deck &amp; Packs
+								</button>
+								<button
+									type="button"
+									class="cr-icon-btn"
+									aria-label="Dismiss Daily Review banner"
+									onclick={() => (dueBannerDismissed = true)}
+								>
+									<svg class="cr-ico cr-ico--sm"><use href="#cr-i-close" /></svg>
+								</button>
+							</div>
+						</section>
+					{/if}
 
 					<div class="cr-stats" aria-label="Roadmap progress summary">
 						<div class="cr-stat cr-glass">
@@ -1721,6 +1779,8 @@
 								<option value="todo">To do</option>
 								<option value="done">Completed</option>
 								<option value="notes">Has notes</option>
+								<option value="due">Due for review</option>
+								<option value="srs">In Daily Review</option>
 							</select>
 
 							{#if hasActiveFilters}
@@ -1750,6 +1810,8 @@
 									{@const expanded = openModules.has(mod.id)}
 									{@const modNoteOpen = openModuleNotes.has(mod.id)}
 									{@const modHasNote = studyStore.hasNote(`mod:${mod.id}`)}
+									{@const modInSrsCount = items.filter((i) => studyStore.hasCard(i.pKey)).length}
+									{@const modAllInSrs = items.length > 0 && modInSrsCount === items.length}
 									{@const activeListName = categoryListName[mod.category]}
 									<article class="cr-module">
 										<div class="cr-module-header">
@@ -1760,6 +1822,17 @@
 												<h2 class="cr-module-name">{mod.name}</h2>
 												<div class="cr-module-desc">{mod.description}</div>
 											</div>
+											<button
+												type="button"
+												class="cr-note-btn"
+												class:cr-note-btn--filled={modAllInSrs}
+												onclick={() => enrollModule(mod, items)}
+												title="Add all visible questions in this module to Daily Review"
+											>
+												{modAllInSrs
+													? `✓ Review (${modInSrsCount}/${items.length})`
+													: `+ Review (${items.length - modInSrsCount})`}
+											</button>
 											<button
 												type="button"
 												class="cr-note-btn"
@@ -1806,8 +1879,6 @@
 													{@const isOpen = openQuestions.has(item.id)}
 													{@const itemNoteKey = `item:${item.pKey}`}
 													{@const hasNote = studyStore.hasNote(itemNoteKey)}
-													{@const inSrs = studyStore.hasCard(item.pKey)}
-													{@const isDueNow = studyStore.isDue(item.pKey)}
 
 													<div class="cr-question" id={`cr-q-${item.id}`} data-open={isOpen}>
 														<div class="cr-question-row">
@@ -1873,9 +1944,12 @@
 																	</span>
 																</a>
 																<div class="cr-row-actions">
-																	{#if isDueNow}
-																		<span class="cr-srs-pill">Due</span>
-																	{/if}
+																	<EnrollButton
+																		seed={questionToCardSeed(item)}
+																		onOpenReview={(k) => openReviewDialog('review', k)}
+																		onToggled={(added) =>
+																			showToast(added ? 'Added to Daily Review' : 'Removed from Daily Review')}
+																	/>
 																	<button
 																		type="button"
 																		class="cr-note-btn"
@@ -1898,11 +1972,6 @@
 																		>{item.title}</span
 																	>
 																	<span class="cr-q-meta">
-																		{#if isDueNow}
-																			<span class="cr-srs-pill">Due</span>
-																		{:else if inSrs}
-																			<span class="cr-tag">SRS</span>
-																		{/if}
 																		{#if hasNote}
 																			<span class="cr-note-btn cr-note-btn--filled">Note</span>
 																		{/if}
@@ -1917,6 +1986,14 @@
 																		<svg class="cr-ico cr-ico--sm"><use href="#cr-i-chevron" /></svg>
 																	</span>
 																</button>
+																<div class="cr-row-actions">
+																	<EnrollButton
+																		seed={questionToCardSeed(item)}
+																		onOpenReview={(k) => openReviewDialog('review', k)}
+																		onToggled={(added) =>
+																			showToast(added ? 'Added to Daily Review' : 'Removed from Daily Review')}
+																	/>
+																</div>
 															{/if}
 														</div>
 
@@ -2228,6 +2305,13 @@
 											>
 												{isChecked(activeQueueItem) ? 'Reviewed · undo' : 'Mark reviewed'}
 											</button>
+											<EnrollButton
+												seed={questionToCardSeed(activeQueueItem)}
+												compact={false}
+												onOpenReview={(k) => openReviewDialog('review', k)}
+												onToggled={(added) =>
+													showToast(added ? 'Added to Daily Review' : 'Removed from Daily Review')}
+											/>
 										</div>
 										<NoteEditor
 											noteKey={`item:${activeQueueItem.pKey}`}
@@ -2303,7 +2387,7 @@
 
 					<footer class="cr-bottom-info">
 						<span
-							>Progress &amp; notes save locally (localStorage + IndexedDB). Optional GitHub Gist sync
+							>Progress &amp; notes save locally (localStorage + IndexedDB). Optional Google/GitHub Cloudflare D1 sync
 							available in Backup / Sync.</span
 						>
 						<nav class="cr-bottom-links" aria-label="Footer">
@@ -2364,6 +2448,8 @@
 	open={reviewOpen}
 	onClose={() => (reviewOpen = false)}
 	{starterCandidates}
+	initialTab={reviewTab}
+	focusCardKey={reviewFocusKey}
 	onReviewed={(key) => recordActivity(key, true)}
 />
 <BackupSyncDialog

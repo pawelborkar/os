@@ -1,8 +1,13 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import type { NoteScope } from '$lib/db/dexie';
-	import { highlightMarkdownSource } from '$lib/markdown/highlight';
-	import { handleMarkdownTextareaKeydown, renderSafeMarkdown } from '$lib/markdown/render';
+	import {
+		NOTE_EDITOR_LANGUAGES,
+		detectNoteLanguage,
+		formatLanguageLabel,
+		highlightNoteSource
+	} from '$lib/markdown/highlight';
+	import { handleMarkdownTextareaKeydown, renderNotePreview } from '$lib/markdown/render';
 	import type { CardSeedInput } from '$lib/srs/fsrs';
 	import { studyStore } from '$lib/stores/study.svelte';
 
@@ -27,8 +32,10 @@
 	}: Props = $props();
 
 	const PRESET_TAGS = ['tricky', 'asked', 'revisit'] as const;
+	const instanceId = $props.id();
 
 	let mode = $state<'write' | 'preview'>('write');
+	let languageOverride = $state<string>('auto');
 	let draft = $state('');
 	let tags = $state<string[]>([]);
 	let saveStatus = $state('');
@@ -65,14 +72,23 @@
 		if (loadedForKey !== noteKey) {
 			flushPendingSave();
 			loadedForKey = noteKey;
+			languageOverride = 'auto';
 			draft = existing?.markdown ?? '';
 			tags = existing?.tags ? [...existing.tags] : [];
 			saveStatus = '';
 		}
 	});
 
-	const highlightedDraft = $derived(highlightMarkdownSource(draft));
-	const previewHtml = $derived(renderSafeMarkdown(draft));
+	const detection = $derived(detectNoteLanguage(draft));
+	const activeLanguage = $derived(
+		languageOverride === 'auto' ? detection.language : languageOverride
+	);
+	const activeLanguageLabel = $derived(formatLanguageLabel(activeLanguage));
+	const detectedLabel = $derived(formatLanguageLabel(detection.language));
+	const highlightedDraft = $derived(
+		highlightNoteSource(draft, languageOverride === 'auto' ? 'auto' : languageOverride)
+	);
+	const previewHtml = $derived(renderNotePreview(draft, activeLanguage));
 	const inDeck = $derived(cardSeed ? studyStore.hasCard(cardSeed.key) : false);
 
 	function scheduleSave(nextMarkdown: string, nextTags: string[]) {
@@ -119,8 +135,26 @@
 
 <div class="os-note-box">
 	<div class="os-note-head">
-		<span class="os-note-title">Personal Notes · Markdown</span>
+		<span class="os-note-title">
+			Personal Notes · {activeLanguageLabel}
+			{#if languageOverride === 'auto' && detection.autoDetected}
+				<span class="os-note-lang-badge">auto</span>
+			{/if}
+		</span>
 		<div class="os-note-actions">
+			<label class="visually-hidden" for={`note-lang-${instanceId}`}>
+				Syntax language for {title}
+			</label>
+			<select
+				id={`note-lang-${instanceId}`}
+				class="os-note-select"
+				bind:value={languageOverride}
+			>
+				<option value="auto">Auto ({detectedLabel})</option>
+				{#each NOTE_EDITOR_LANGUAGES as lang (lang.id)}
+					<option value={lang.id}>{lang.label}</option>
+				{/each}
+			</select>
 			<button
 				type="button"
 				class="os-note-btn"
@@ -142,21 +176,22 @@
 					type="button"
 					class="os-note-btn"
 					aria-pressed={inDeck}
+					title={inDeck ? 'In Daily Review — click to remove' : 'Add to Daily Review (FSRS)'}
 					onclick={toggleDeck}
 				>
-					{inDeck ? 'In FSRS Deck' : '+ Add to FSRS'}
+					{inDeck ? '✓ In Review' : '+ Daily Review'}
 				</button>
 			{/if}
 		</div>
 	</div>
 
 	{#if mode === 'write'}
-		<label class="visually-hidden" for={`note-ta-${noteKey}`}>Notes for {title}</label>
+		<label class="visually-hidden" for={`note-ta-${instanceId}`}>Notes for {title}</label>
 		<div class="os-hl-editor">
 			<div class="os-hl-grid">
-				<pre class="os-hl-backdrop" aria-hidden="true"><code class="hljs language-markdown">{@html highlightedDraft}</code></pre>
+				<pre class="os-hl-backdrop" aria-hidden="true"><code class={`hljs language-${activeLanguage}`}>{@html highlightedDraft.html}</code></pre>
 				<textarea
-					id={`note-ta-${noteKey}`}
+					id={`note-ta-${instanceId}`}
 					class="os-note-textarea os-hl-input"
 					rows={compact ? 3 : 4}
 					spellcheck="false"

@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import BackupSyncDialog from '$lib/components/BackupSyncDialog.svelte';
+	import EnrollButton from '$lib/components/EnrollButton.svelte';
 	import NoteEditor from '$lib/components/NoteEditor.svelte';
 	import ReviewDialog from '$lib/components/ReviewDialog.svelte';
 	import rawSections from '$lib/data/authChecklist.json';
 	import type { AuthSection, AuthTask } from '$lib/data/types';
+	import { AUTH_STARTER_CANDIDATES, makeAuthCardSeed } from '$lib/srs/packs';
 	import { studyStore } from '$lib/stores/study.svelte';
 	import { syncStore } from '$lib/stores/sync.svelte';
 
@@ -15,7 +17,17 @@
 	let openGroups = $state<Record<string, boolean>>({ g1: true });
 	let openNotes = $state<Record<string, boolean>>({});
 	let reviewOpen = $state(false);
+	let reviewFocusKey = $state<string | null>(null);
 	let syncOpen = $state(false);
+
+	function openReview(cardKey: string | null = null) {
+		reviewFocusKey = cardKey;
+		reviewOpen = true;
+	}
+
+	async function enrollGroup(sec: AuthSection, groupTitle: string, tasks: AuthTask[]) {
+		await studyStore.enrollMany(tasks.map((t) => makeAuthCardSeed(sec, groupTitle, t)));
+	}
 
 	function loadLocal() {
 		try {
@@ -74,21 +86,7 @@
 		saveLocal();
 	}
 
-	function makeCardSeed(sec: AuthSection, groupTitle: string, task: AuthTask) {
-		return {
-			key: `auth:${task.id}`,
-			page: 'auth',
-			category: `Auth · ${sec.title}`,
-			title: task.text,
-			front: `${sec.title} · ${groupTitle}\n${task.note ? `Focus: ${task.note}\n` : ''}Explain how it works, how to implement it, or what breaks it.`,
-			back: task.note ? `${task.text} (${task.note})` : task.text,
-			priority: task.badge === 'danger' || task.badge === 'explain' ? 'P0' : 'P1'
-		};
-	}
-
-	const starterCandidates = SECTIONS.flatMap((s) =>
-		s.groups.flatMap((g) => g.tasks.map((t) => makeCardSeed(s, g.title, t)))
-	);
+	const starterCandidates = AUTH_STARTER_CANDIDATES;
 
 	const jsonLd = `<script type="application/ld+json">${JSON.stringify({
 		'@context': 'https://schema.org',
@@ -150,7 +148,7 @@
 		name="robots"
 		content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1"
 	/>
-	<meta name="theme-color" content="#0e0f14" />
+	<meta name="theme-color" content="#0c0d10" />
 	<link rel="canonical" href="https://os.pawel.in/auth.html" />
 	<meta property="og:type" content="website" />
 	<meta property="og:locale" content="en_US" />
@@ -172,6 +170,7 @@
 </svelte:head>
 
 <div class="auth-page">
+	<div class="page-wallpaper" aria-hidden="true"></div>
 	<a class="skip-link" href="#main-content">Skip to main content</a>
 	<div class="container">
 		<header>
@@ -186,9 +185,10 @@
 					<button
 						type="button"
 						class="os-pill-btn os-pill-btn--accent"
-						onclick={() => (reviewOpen = true)}
+						onclick={() => openReview()}
+						title="Open Daily Review flashcards (powered by FSRS)"
 					>
-						FSRS <span class="os-badge-count">{studyStore.dueCount}</span>
+						Daily Review <span class="os-badge-count">{studyStore.dueCount}</span>
 					</button>
 					<button type="button" class="os-pill-btn" onclick={() => (syncOpen = true)}>
 						Backup / Sync
@@ -295,20 +295,33 @@
 							{@const gPct = group.tasks.length ? (gDone / group.tasks.length) * 100 : 0}
 							{@const allDone = gDone === group.tasks.length && group.tasks.length > 0}
 							{@const isOpen = Boolean(openGroups[group.id])}
+							{@const gInSrs = group.tasks.filter((t) => studyStore.hasCard(`auth:${t.id}`)).length}
+							{@const gAllSrs = group.tasks.length > 0 && gInSrs === group.tasks.length}
 							<div class="group" class:open={isOpen} class:all-done={allDone}>
-								<h3 class="group-heading">
+								<div class="group-head-row">
+									<h3 class="group-heading">
+										<button
+											type="button"
+											class="group-header"
+											aria-expanded={isOpen}
+											onclick={() => toggleGroup(group.id)}
+										>
+											<span class="group-title">{group.title}</span>
+											<div class="mini-bar"><div class="mini-fill" style="width:{gPct}%"></div></div>
+											<span class="group-stats">{gDone}/{group.tasks.length}</span>
+											<span class="chevron" aria-hidden="true">▾</span>
+										</button>
+									</h3>
 									<button
 										type="button"
-										class="group-header"
-										aria-expanded={isOpen}
-										onclick={() => toggleGroup(group.id)}
+										class="os-enroll-btn"
+										class:is-enrolled={gAllSrs}
+										title="Add all tasks in this group to Daily Review"
+										onclick={() => enrollGroup(sec, group.title, group.tasks)}
 									>
-										<span class="group-title">{group.title}</span>
-										<div class="mini-bar"><div class="mini-fill" style="width:{gPct}%"></div></div>
-										<span class="group-stats">{gDone}/{group.tasks.length}</span>
-										<span class="chevron" aria-hidden="true">▾</span>
+										{gAllSrs ? `✓ Review (${gInSrs})` : `+ Review (${group.tasks.length - gInSrs})`}
 									</button>
-								</h3>
+								</div>
 								{#if isOpen}
 									<div class="group-body">
 										{#each group.tasks as t}
@@ -335,6 +348,10 @@
 													{#if t.badge}
 														<span class={`badge badge-${t.badge}`}>{t.badge}</span>
 													{/if}
+													<EnrollButton
+														seed={makeAuthCardSeed(sec, group.title, t)}
+														onOpenReview={(k) => openReview(k)}
+													/>
 													<button
 														type="button"
 														class="os-note-btn"
@@ -350,7 +367,7 @@
 														scope="page"
 														page="auth"
 														title={t.text}
-														cardSeed={makeCardSeed(sec, group.title, t)}
+														cardSeed={makeAuthCardSeed(sec, group.title, t)}
 														compact={true}
 													/>
 												{/if}
@@ -386,35 +403,55 @@
 	open={reviewOpen}
 	onClose={() => (reviewOpen = false)}
 	{starterCandidates}
+	focusCardKey={reviewFocusKey}
 />
 <BackupSyncDialog open={syncOpen} onClose={() => (syncOpen = false)} onRestored={loadLocal} />
 
 <style>
 	.auth-page {
 		--type-scale: 1.25;
-		--surface: rgba(26, 30, 40, 0.62);
-		--surface2: rgba(31, 36, 48, 0.78);
-		--border: rgba(255, 255, 255, 0.14);
-		--text: #f8f4ee;
-		--muted: rgba(248, 244, 238, 0.68);
+		--surface: #181c23;
+		--surface2: #20252f;
+		--border: rgba(255, 255, 255, 0.08);
+		--text: #f4f3ef;
+		--muted: #9da3ae;
 		--dim: rgba(255, 255, 255, 0.08);
-		--accent: #77d7f8;
-		--warn: #ffbd67;
-		--blue: #94abff;
-		--danger: #ff8a8a;
-		--done-text: rgba(248, 244, 238, 0.42);
-		background:
-			radial-gradient(circle at 18% 18%, rgba(255, 216, 155, 0.36), transparent 22%),
-			radial-gradient(circle at 82% 16%, rgba(238, 120, 78, 0.26), transparent 18%),
-			radial-gradient(circle at 50% 78%, rgba(100, 129, 188, 0.24), transparent 24%),
-			linear-gradient(180deg, #8f9ca3 0%, #52564f 32%, #1a2024 100%);
+		--accent: #e5b84b;
+		--warn: #ea8c55;
+		--blue: #7ea6ff;
+		--danger: #ef6b6b;
+		--done-text: rgba(244, 243, 239, 0.4);
+		--os-pill-accent-color: #f3d47d;
+		--os-pill-accent-bg: rgba(229, 184, 75, 0.11);
+		--os-pill-accent-border: rgba(229, 184, 75, 0.36);
+		--os-pill-accent-hover-bg: rgba(229, 184, 75, 0.19);
+		--os-pill-accent-hover-border: rgba(229, 184, 75, 0.62);
+		--os-pill-badge-bg: rgba(229, 184, 75, 0.22);
+		position: relative;
+		isolation: isolate;
+		background: #0c0d10;
 		color: var(--text);
+		color-scheme: dark;
 		font-family: var(--os-font-sans);
 		line-height: 1.5;
 		min-height: 100vh;
 		min-height: 100dvh;
 		overflow-wrap: break-word;
 		padding: 2.25rem 1.25rem max(4rem, env(safe-area-inset-bottom, 0px));
+	}
+	.page-wallpaper {
+		position: fixed;
+		inset: 0;
+		z-index: -1;
+		pointer-events: none;
+		background-color: #0c0d10;
+		background-image:
+			radial-gradient(ellipse 75% 45% at 50% -8%, rgba(255, 255, 255, 0.065), transparent 68%),
+			linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+			linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+		background-size: 100% 100%, 48px 48px, 48px 48px;
+		-webkit-mask-image: radial-gradient(ellipse 90% 80% at 50% 30%, #000 35%, transparent 100%);
+		mask-image: radial-gradient(ellipse 90% 80% at 50% 30%, #000 35%, transparent 100%);
 	}
 	.auth-page *,
 	.auth-page *::before,
@@ -426,13 +463,11 @@
 		margin-inline: auto;
 		padding: clamp(1.25rem, 3.5vw, 1.875rem);
 		border-radius: 34px;
-		background: linear-gradient(180deg, rgba(118, 100, 80, 0.46), rgba(46, 43, 45, 0.44));
-		border: 1px solid rgba(255, 255, 255, 0.14);
+		background: linear-gradient(180deg var(--in-oklab), #14171d 0%, #101318 100%);
+		border: 1px solid rgba(255, 255, 255, 0.09);
 		box-shadow:
-			0 30px 80px rgba(0, 0, 0, 0.34),
-			inset 0 1px 0 rgba(255, 255, 255, 0.18);
-		backdrop-filter: blur(26px) saturate(130%);
-		-webkit-backdrop-filter: blur(26px) saturate(130%);
+			0 32px 64px -16px rgba(0, 0, 0, 0.72),
+			inset 0 1px 0 rgba(255, 255, 255, 0.09);
 	}
 	.skip-link {
 		position: absolute;
@@ -464,19 +499,23 @@
 		min-block-size: 2.25rem;
 		padding: 0.45rem 0.875rem;
 		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		background: rgba(24, 28, 38, 0.66);
-		color: rgba(248, 244, 238, 0.75);
+		border: 1px solid rgba(255, 255, 255, 0.09);
+		background: rgba(255, 255, 255, 0.035);
+		color: var(--muted);
 		font-size: calc(0.58rem * var(--type-scale));
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 		text-decoration: none;
+		transition:
+			border-color 0.15s ease,
+			background 0.15s ease,
+			color 0.15s ease;
 	}
 	.top-link:hover,
 	.top-link[aria-current='page'] {
 		color: var(--text);
-		border-color: rgba(119, 215, 248, 0.48);
-		background: rgba(31, 36, 48, 0.86);
+		border-color: rgba(229, 184, 75, 0.45);
+		background: rgba(229, 184, 75, 0.11);
 	}
 	.header {
 		display: flex;
@@ -588,13 +627,13 @@
 		font-size: calc(0.55rem * var(--type-scale));
 		padding: 0.25rem 0.6rem;
 		border-radius: 999px;
-		border: 1px solid rgba(255, 255, 255, 0.12);
-		background: rgba(14, 15, 20, 0.45);
-		color: rgba(248, 244, 238, 0.78);
+		border: 1px solid rgba(255, 255, 255, 0.09);
+		background: rgba(11, 13, 16, 0.55);
+		color: rgba(244, 243, 239, 0.82);
 	}
 	.confidence-banner {
-		border: 1px solid rgba(119, 215, 248, 0.35);
-		background: rgba(119, 215, 248, 0.12);
+		border: 1px solid rgba(229, 184, 75, 0.35);
+		background: rgba(229, 184, 75, 0.1);
 		border-radius: 16px;
 		padding: 0.85rem 1rem;
 		margin-bottom: 1rem;
@@ -632,6 +671,15 @@
 		border: 1px solid var(--border);
 		background: var(--surface);
 		text-decoration: none;
+		transition:
+			border-color 0.15s ease,
+			background 0.15s ease,
+			transform 0.15s ease;
+	}
+	.section-link:hover {
+		border-color: rgba(229, 184, 75, 0.36);
+		background: var(--surface2);
+		transform: translateY(-2px);
 	}
 	.section-link-kicker {
 		display: block;
@@ -695,10 +743,22 @@
 		margin-bottom: 0.5rem;
 		overflow: hidden;
 		background: var(--surface);
+		transition: border-color 0.15s ease;
+	}
+	.group.all-done {
+		border-color: rgba(229, 184, 75, 0.32);
+	}
+	.group-head-row {
+		display: flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding-right: 0.75rem;
 	}
 	.group-heading {
 		margin: 0;
 		font: inherit;
+		flex: 1 1 0;
+		min-width: 0;
 	}
 	.group-header {
 		width: 100%;
@@ -788,7 +848,7 @@
 	.task.checked .task-cb {
 		background: var(--accent);
 		border-color: var(--accent);
-		color: #000;
+		color: #09090b;
 	}
 	.task.checked .task-cb::after {
 		content: '✓';
@@ -800,7 +860,7 @@
 	}
 	.task-text {
 		font-size: calc(0.6875rem * var(--type-scale));
-		color: rgba(248, 244, 238, 0.92);
+		color: rgba(248, 250, 252, 0.92);
 		line-height: 1.55;
 	}
 	.task.checked .task-text {
@@ -822,24 +882,24 @@
 		text-transform: uppercase;
 	}
 	.badge-understand {
-		color: var(--blue);
-		border: 1px solid rgba(148, 171, 255, 0.35);
-		background: rgba(148, 171, 255, 0.1);
+		color: #9cb8ff;
+		border: 1px solid rgba(126, 166, 255, 0.32);
+		background: rgba(126, 166, 255, 0.1);
 	}
 	.badge-build {
-		color: var(--accent);
-		border: 1px solid rgba(119, 215, 248, 0.35);
-		background: rgba(119, 215, 248, 0.1);
+		color: #f3d47d;
+		border: 1px solid rgba(229, 184, 75, 0.34);
+		background: rgba(229, 184, 75, 0.1);
 	}
 	.badge-explain {
-		color: var(--warn);
-		border: 1px solid rgba(255, 189, 103, 0.35);
-		background: rgba(255, 189, 103, 0.1);
+		color: #f2ab80;
+		border: 1px solid rgba(234, 140, 85, 0.34);
+		background: rgba(234, 140, 85, 0.1);
 	}
 	.badge-danger {
-		color: var(--danger);
-		border: 1px solid rgba(255, 138, 138, 0.35);
-		background: rgba(255, 138, 138, 0.1);
+		color: #f69090;
+		border: 1px solid rgba(239, 107, 107, 0.34);
+		background: rgba(239, 107, 107, 0.1);
 	}
 	.reset-btn {
 		font-family: var(--os-font-sans);
@@ -848,18 +908,27 @@
 		text-transform: uppercase;
 		padding: 0.7rem 1.15rem;
 		border-radius: 999px;
-		background: rgba(24, 28, 38, 0.72);
-		border: 1px solid rgba(255, 255, 255, 0.16);
-		color: rgba(248, 244, 238, 0.8);
+		background: rgba(255, 255, 255, 0.045);
+		border: 1px solid rgba(255, 255, 255, 0.12);
+		color: var(--muted);
 		cursor: pointer;
 		display: block;
 		margin: 1.5rem auto 2.5rem;
+		transition:
+			border-color 0.15s ease,
+			color 0.15s ease,
+			background 0.15s ease;
+	}
+	.reset-btn:hover {
+		color: var(--text);
+		border-color: rgba(251, 113, 133, 0.4);
+		background: rgba(251, 113, 133, 0.08);
 	}
 	.footer {
 		border-top: 1px solid rgba(255, 255, 255, 0.08);
 		padding-top: 1.125rem;
 		font-size: calc(0.5625rem * var(--type-scale));
-		color: rgba(248, 244, 238, 0.56);
+		color: rgba(161, 161, 170, 0.75);
 		text-align: center;
 	}
 	.footer-links {
@@ -870,7 +939,10 @@
 		margin-top: 0.35rem;
 	}
 	.footer-links a {
-		color: rgba(248, 244, 238, 0.72);
+		color: var(--muted);
 		text-decoration: none;
+	}
+	.footer-links a:hover {
+		color: var(--text);
 	}
 </style>
