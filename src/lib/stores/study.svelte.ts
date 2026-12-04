@@ -7,6 +7,7 @@ import {
 	type CardSeedInput,
 	type Grade
 } from '$lib/srs/fsrs';
+import { markCardChanged, markNoteChanged, markRevlogAdded } from '$lib/sync/d1Sync';
 
 export interface ReviewUndoEntry {
 	previousCard: SrsCardRecord;
@@ -127,6 +128,7 @@ class StudyStore {
 			next.delete(params.key);
 			this.notesByKey = next;
 			if (db) await db.notes.delete(params.key);
+			markNoteChanged(params.key, now);
 			this.notifyMutation();
 			return;
 		}
@@ -147,6 +149,7 @@ class StudyStore {
 		next.set(params.key, record);
 		this.notesByKey = next;
 		if (db) await db.notes.put(record);
+		markNoteChanged(params.key);
 		this.notifyMutation();
 	}
 
@@ -171,6 +174,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.put(record);
+		markCardChanged(input.key);
 		this.notifyMutation();
 		return record;
 	}
@@ -184,6 +188,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.delete(key);
+		markCardChanged(key, Date.now());
 		this.notifyMutation();
 	}
 
@@ -202,6 +207,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.bulkPut(records);
+		for (const r of records) markCardChanged(r.key);
 		this.notifyMutation();
 		return records.length;
 	}
@@ -219,6 +225,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.bulkPut(records);
+		for (const r of records) markCardChanged(r.key);
 		this.notifyMutation();
 		return records.length;
 	}
@@ -251,6 +258,8 @@ class StudyStore {
 				revlogId = await db.revlogs.add(revlog);
 			});
 		}
+		markCardChanged(key);
+		markRevlogAdded(`${revlog.key}:${revlog.reviewAt}`);
 		this.notifyMutation();
 		return {
 			updatedCard: plainUpdated,
@@ -278,6 +287,7 @@ class StudyStore {
 
 		const db = getStudyDB();
 		if (db) await db.cards.put(updatedCard);
+		markCardChanged(key);
 		this.notifyMutation();
 
 		return {
@@ -302,6 +312,7 @@ class StudyStore {
 				}
 			});
 		}
+		markCardChanged(plainPrev.key);
 		this.notifyMutation();
 	}
 }

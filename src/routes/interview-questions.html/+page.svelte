@@ -15,6 +15,7 @@
 	} from '$lib/data/interviewQuestions';
 	import type { FlattenedQuestion, QuestionItem, QuestionModule, Track } from '$lib/data/types';
 	import { studyStore } from '$lib/stores/study.svelte';
+	import { syncStore } from '$lib/stores/sync.svelte';
 	import '$lib/styles/interview-questions.css';
 
 	const KEY_PROGRESS = 'cr-roadmap-checks-v1';
@@ -61,6 +62,7 @@
 			if (typeof window === 'undefined') return false;
 			try {
 				window.localStorage.setItem(key, JSON.stringify(value));
+				syncStore.markChecklistChanged(key);
 				return true;
 			} catch {
 				return false;
@@ -265,7 +267,11 @@
 		const onWindowScroll = () => {
 			if (hmTooltip.visible) hmTooltip.visible = false;
 		};
+		const onSyncRestored = () => {
+			loadAllLocalState();
+		};
 		window.addEventListener('storage', onStorage);
+		window.addEventListener('os:sync-restored', onSyncRestored);
 		window.addEventListener('keydown', onKeyDown);
 		window.addEventListener('pointerdown', onPointerDown);
 		window.addEventListener('scroll', onWindowScroll, { passive: true });
@@ -300,6 +306,7 @@
 
 		return () => {
 			window.removeEventListener('storage', onStorage);
+			window.removeEventListener('os:sync-restored', onSyncRestored);
 			window.removeEventListener('keydown', onKeyDown);
 			window.removeEventListener('pointerdown', onPointerDown);
 			window.removeEventListener('scroll', onWindowScroll);

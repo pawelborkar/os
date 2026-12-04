@@ -6,6 +6,7 @@
 	import rawSections from '$lib/data/authChecklist.json';
 	import type { AuthSection, AuthTask } from '$lib/data/types';
 	import { studyStore } from '$lib/stores/study.svelte';
+	import { syncStore } from '$lib/stores/sync.svelte';
 
 	const STORAGE_KEY = 'auth_checklist_v1';
 	const SECTIONS = rawSections as AuthSection[];
@@ -32,6 +33,7 @@
 	function saveLocal() {
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify({ checked, open: openGroups }));
+			syncStore.markChecklistChanged(STORAGE_KEY);
 		} catch {
 			// Ignore
 		}
@@ -40,6 +42,9 @@
 	onMount(() => {
 		loadLocal();
 		void studyStore.ensureLoaded();
+		const onSyncRestored = () => loadLocal();
+		window.addEventListener('os:sync-restored', onSyncRestored);
+		return () => window.removeEventListener('os:sync-restored', onSyncRestored);
 	});
 
 	const allIds = SECTIONS.flatMap((s) => s.groups.flatMap((g) => g.tasks.map((t) => t.id)));

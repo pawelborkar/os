@@ -20,18 +20,38 @@
 		const onVisibility = () => {
 			if (document.visibilityState === 'hidden') {
 				syncStore.flushIfDirty();
+			} else if (document.visibilityState === 'visible') {
+				syncStore.pullOnFocus();
 			}
+		};
+		const onFocus = () => {
+			syncStore.pullOnFocus();
 		};
 		const onOnline = () => {
 			syncStore.flushIfDirty();
+			syncStore.pullOnFocus();
+		};
+		const onPageHide = () => {
+			syncStore.flushIfDirty();
 		};
 
+		const pollTimer = window.setInterval(() => {
+			if (document.visibilityState === 'visible') {
+				syncStore.pullOnFocus();
+			}
+		}, 20_000);
+
 		document.addEventListener('visibilitychange', onVisibility);
+		window.addEventListener('focus', onFocus);
 		window.addEventListener('online', onOnline);
+		window.addEventListener('pagehide', onPageHide);
 
 		return () => {
+			window.clearInterval(pollTimer);
 			document.removeEventListener('visibilitychange', onVisibility);
+			window.removeEventListener('focus', onFocus);
 			window.removeEventListener('online', onOnline);
+			window.removeEventListener('pagehide', onPageHide);
 		};
 	});
 </script>

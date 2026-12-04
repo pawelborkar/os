@@ -6,6 +6,7 @@
 	import rawAi from '$lib/data/aiRoadmap.json';
 	import type { AiDayEntry } from '$lib/data/types';
 	import { studyStore } from '$lib/stores/study.svelte';
+	import { syncStore } from '$lib/stores/sync.svelte';
 
 	const PHASE_SUMMARIES = rawAi.PHASE_SUMMARIES as Record<string, string>;
 	const DAYS = rawAi.DAYS as AiDayEntry[];
@@ -32,6 +33,7 @@
 	function saveLocal() {
 		try {
 			localStorage.setItem('roadmap-state', JSON.stringify(stateMap));
+			syncStore.markChecklistChanged('roadmap-state');
 		} catch {
 			// Ignore
 		}
@@ -40,6 +42,9 @@
 	onMount(() => {
 		loadLocal();
 		void studyStore.ensureLoaded();
+		const onSyncRestored = () => loadLocal();
+		window.addEventListener('os:sync-restored', onSyncRestored);
+		return () => window.removeEventListener('os:sync-restored', onSyncRestored);
 	});
 
 	interface PhaseGroup {

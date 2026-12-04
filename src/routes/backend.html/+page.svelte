@@ -6,6 +6,7 @@
 	import rawPhases from '$lib/data/backendRoadmap.json';
 	import type { BackendPhase, BackendTask } from '$lib/data/types';
 	import { studyStore } from '$lib/stores/study.svelte';
+	import { syncStore } from '$lib/stores/sync.svelte';
 
 	const STORAGE_KEY = 'pawel_roadmap_v1';
 	const PHASES = rawPhases as BackendPhase[];
@@ -32,6 +33,7 @@
 	function saveLocal() {
 		try {
 			localStorage.setItem(STORAGE_KEY, JSON.stringify({ checked, open: openWeeks }));
+			syncStore.markChecklistChanged(STORAGE_KEY);
 		} catch {
 			// Ignore quota errors
 		}
@@ -40,6 +42,9 @@
 	onMount(() => {
 		loadLocal();
 		void studyStore.ensureLoaded();
+		const onSyncRestored = () => loadLocal();
+		window.addEventListener('os:sync-restored', onSyncRestored);
+		return () => window.removeEventListener('os:sync-restored', onSyncRestored);
 	});
 
 	const allIds = PHASES.flatMap((p) => p.weeks.flatMap((w) => w.tasks.map((t) => t.id)));
