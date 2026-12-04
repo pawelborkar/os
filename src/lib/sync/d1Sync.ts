@@ -15,9 +15,25 @@ const D1_SYNC_SEQ_KEY = 'os_d1_sync_seq_v1';
 const D1_LAST_SYNC_KEY = 'os_d1_last_sync_v1';
 const D1_TOMBSTONES_KEY = 'os_d1_tombstones_v1';
 const D1_DIRTY_KEY = 'os_d1_dirty_v1';
+const LEGACY_GIST_TOKEN_KEY = 'os_github_token_v1';
+const LEGACY_GIST_KEYS = [
+	LEGACY_GIST_TOKEN_KEY,
+	'os_github_gist_id_v1',
+	'os_github_last_sync_v1',
+	'os_github_oauth_state_v1',
+	'os_github_oauth_toast_v1'
+] as const;
+
+export type OAuthProvider = 'google' | 'github';
+
+export interface OAuthProvidersStatus {
+	google: boolean;
+	github: boolean;
+}
 
 export interface SyncUser {
 	id: string;
+	provider?: OAuthProvider;
 	login: string;
 	name?: string;
 	avatar_url: string;
@@ -27,6 +43,7 @@ export interface AuthSessionResponse {
 	authenticated: boolean;
 	user: SyncUser | null;
 	syncSeq: number;
+	providers?: OAuthProvidersStatus;
 }
 
 export interface D1NoteDelta {
@@ -232,13 +249,92 @@ export function clearD1SyncState(): void {
 	}
 }
 
+export function readLegacyGitHubToken(): string {
+	if (typeof window === 'undefined') return '';
+	try {
+		return window.localStorage.getItem(LEGACY_GIST_TOKEN_KEY) ?? '';
+	} catch {
+		return '';
+	}
+}
+
+export function clearLegacyGistStorage(): void {
+	if (typeof window === 'undefined') return;
+	for (const key of LEGACY_GIST_KEYS) {
+		try {
+			window.localStorage.removeItem(key);
+			window.sessionStorage.removeItem(key);
+		} catch {
+			// Ignore
+		}
+	}
+}
+
+export function buildOAuthStartUrl(provider: OAuthProvider, returnTo = '/'): string {
+	const safeReturnTo =
+		returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/';
+	const params = new URLSearchParams({ returnTo: safeReturnTo });
+	return `/api/auth/${provider}?${params.toString()}`;
+}
+
+export type AuthCallbackNotice =
+	| { status: 'ok'; provider: OAuthProvider }
+	| { status: 'error'; message: string };
+
+export function parseAuthCallbackUrl(href: string): {
+	notice: AuthCallbackNotice | null;
+	cleanedRelativeUrl: string;
+} {
+	const url = new URL(href);
+	const okRaw = url.searchParams.get('auth_ok');
+	const errRaw = url.searchParams.get('auth_error');
+
+	if (!okRaw && !errRaw) {
+		return {
+			notice: null,
+			cleanedRelativeUrl: `${url.pathname}${url.search}${url.hash}`
+		};
+	}
+
+	url.searchParams.delete('auth_ok');
+	url.searchParams.delete('auth_error');
+	const cleanedRelativeUrl = `${url.pathname}${url.search}${url.hash}`;
+
+	if (errRaw) {
+		return {
+			notice: { status: 'error', message: errRaw },
+			cleanedRelativeUrl
+		};
+	}
+
+	const provider: OAuthProvider = okRaw === 'google' ? 'google' : 'github';
+	return {
+		notice: { status: 'ok', provider },
+		cleanedRelativeUrl
+	};
+}
+
+export function consumeAuthCallbackQuery(): AuthCallbackNotice | null {
+	if (typeof window === 'undefined') return null;
+	const { notice, cleanedRelativeUrl } = parseAuthCallbackUrl(window.location.href);
+	if (notice) {
+		window.history.replaceState(window.history.state, '', cleanedRelativeUrl);
+	}
+	return notice;
+}
+
 export async function fetchAuthSession(): Promise<AuthSessionResponse> {
 	const res = await fetch('/api/auth/me', {
 		credentials: 'include',
 		cache: 'no-store'
 	});
 	if (!res.ok) {
-		return { authenticated: false, user: null, syncSeq: 0 };
+		return {
+			authenticated: false,
+			user: null,
+			syncSeq: 0,
+			providers: { google: false, github: false }
+		};
 	}
 	return (await res.json()) as AuthSessionResponse;
 }

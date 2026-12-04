@@ -6,6 +6,7 @@
 		isValidSnapshot,
 		mergeWorkspaceSnapshot
 	} from '$lib/sync/backup';
+	import type { OAuthProvider } from '$lib/sync/d1Sync';
 	import { studyStore } from '$lib/stores/study.svelte';
 	import { syncStore } from '$lib/stores/sync.svelte';
 
@@ -204,15 +205,20 @@
 		}
 	}
 
-	function handleOAuthLogin() {
+	function handleOAuthLogin(provider: OAuthProvider) {
 		localMsg = '';
 		localIsError = false;
 		try {
-			syncStore.startOAuth();
+			syncStore.startOAuth(provider);
 		} catch (err) {
 			localIsError = true;
-			localMsg = err instanceof Error ? err.message : 'Unable to start GitHub sign-in.';
+			localMsg = err instanceof Error ? err.message : 'Unable to start sign-in.';
 		}
+	}
+
+	function userInitial(login: string, name?: string): string {
+		const raw = (name || login || '?').trim();
+		return raw.charAt(0).toUpperCase() || '?';
 	}
 
 	async function connectToken() {
@@ -276,18 +282,25 @@
 
 	<div class="ap-sheet-body">
 		<!-- Cloud Sync Card -->
-		<section class="ap-card" aria-label="GitHub Cloud Sync">
+		<section class="ap-card" aria-label="Cloudflare D1 Sync">
 			{#if syncStore.user}
 				<div class="ap-account-row">
 					<div class="ap-account-id">
 						<div class="ap-avatar-wrap">
-							<img
-								src={syncStore.user.avatar_url}
-								alt=""
-								width="44"
-								height="44"
-								class="ap-avatar"
-							/>
+							{#if syncStore.user.avatar_url}
+								<img
+									src={syncStore.user.avatar_url}
+									alt=""
+									width="44"
+									height="44"
+									class="ap-avatar"
+									referrerpolicy="no-referrer"
+								/>
+							{:else}
+								<span class="ap-avatar ap-avatar--fallback" aria-hidden="true">
+									{userInitial(syncStore.user.login, syncStore.user.name)}
+								</span>
+							{/if}
 							<span
 								class="ap-status-dot"
 								class:ap-status-dot--busy={syncStore.syncing}
@@ -295,12 +308,18 @@
 							></span>
 						</div>
 						<div class="ap-account-meta">
-							<div class="ap-account-name">@{syncStore.user.login}</div>
+							<div class="ap-account-name">
+								{syncStore.user.name || (syncStore.user.provider === 'google' ? syncStore.user.login : `@${syncStore.user.login}`)}
+							</div>
 							<div class="ap-account-sub">
+								<span class="ap-provider-pill">
+									{syncStore.user.provider === 'google' ? 'Google' : 'GitHub'}
+								</span>
+								<span aria-hidden="true">·</span>
 								<span>{syncStore.syncing ? 'Syncing…' : `Synced ${formatSyncTime(syncStore.lastSyncedAt)}`}</span>
 								{#if syncStore.serverSeq > 0}
 									<span aria-hidden="true">·</span>
-									<span class="ap-gist-link">Cloudflare D1 · Rev #{syncStore.serverSeq}</span>
+									<span class="ap-gist-link">Rev #{syncStore.serverSeq}</span>
 								{/if}
 							</div>
 						</div>
@@ -384,41 +403,64 @@
 			{:else}
 				<div class="ap-signin-hero">
 					<div class="ap-signin-badge" aria-hidden="true">
-						<svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-							<path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+						<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" />
 						</svg>
 					</div>
 					<h2>Cloudflare D1 Sync</h2>
 					<p>
-						Sign in with GitHub to sync notes, FSRS cards, review history, and checklist progress across devices in real time via Cloudflare D1.
+						Sign in with Google or GitHub to sync notes, FSRS cards, review history, and checklist progress across devices via Cloudflare D1.
 					</p>
 
-					{#if syncStore.oauthConfigured}
-						<button
-							type="button"
-							class="ap-btn ap-btn--primary ap-btn--full"
-							disabled={syncStore.syncing}
-							onclick={handleOAuthLogin}
-						>
-							Continue with GitHub
-						</button>
+					{#if syncStore.hasAnyOAuthProvider}
+						<div class="ap-oauth-buttons">
+							{#if syncStore.providers.google}
+								<button
+									type="button"
+									class="ap-btn ap-btn--google ap-btn--full"
+									disabled={syncStore.syncing}
+									onclick={() => handleOAuthLogin('google')}
+								>
+									<svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+										<path fill="#4285F4" d="M23.52 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.08 3.58-5.15 3.58-8.84Z"/>
+										<path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.91l-3.87-3.01c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.27v3.11A12 12 0 0 0 12 24Z"/>
+										<path fill="#FBBC05" d="M5.27 14.27A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.37-2.27V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4-3.11Z"/>
+										<path fill="#EA4335" d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.94 1.19 15.23 0 12 0A12 12 0 0 0 1.27 6.62l4 3.11C6.22 6.88 8.87 4.77 12 4.77Z"/>
+									</svg>
+									<span>Continue with Google</span>
+								</button>
+							{/if}
+							{#if syncStore.providers.github}
+								<button
+									type="button"
+									class="ap-btn ap-btn--primary ap-btn--full"
+									disabled={syncStore.syncing}
+									onclick={() => handleOAuthLogin('github')}
+								>
+									<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+										<path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.71 1.26 3.37.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11.1 11.1 0 0 1 5.79 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.4-5.25 5.68.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z" />
+									</svg>
+									<span>Continue with GitHub</span>
+								</button>
+							{/if}
+						</div>
 					{:else}
 						<p class="ap-hint">
-							Add <code>VITE_GITHUB_CLIENT_ID</code> to enable 1-click OAuth, or connect with a Fine-Grained Token below.
+							Configure <code>GOOGLE_CLIENT_ID</code>/<code>SECRET</code> or <code>GITHUB_CLIENT_ID</code>/<code>SECRET</code> on Cloudflare Pages for 1-click OAuth, or connect with a GitHub Token below.
 						</p>
 					{/if}
 				</div>
 
-				<details class="ap-disclosure" open={!syncStore.oauthConfigured}>
+				<details class="ap-disclosure" open={!syncStore.hasAnyOAuthProvider}>
 					<summary class="ap-disclosure-summary">
-						<span>{syncStore.oauthConfigured ? 'Use a Personal Access Token' : 'Connect with Fine-Grained Token (Gists: Read & Write)'}</span>
+						<span>{syncStore.hasAnyOAuthProvider ? 'Or sign in with a GitHub Token (PAT)' : 'Connect with GitHub Personal Access Token'}</span>
 						<svg class="ap-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 							<path d="m9 18 6-6-6-6" />
 						</svg>
 					</summary>
 					<div class="ap-disclosure-body">
 						<div class="ap-token-row">
-							<label for="os-gh-token" class="ap-sr-only">GitHub Fine-Grained Token</label>
+							<label for="os-gh-token" class="ap-sr-only">GitHub Personal Access Token</label>
 							<input
 								id="os-gh-token"
 								type="password"
@@ -763,6 +805,44 @@
 		border-radius: 999px;
 		object-fit: cover;
 		border: 1px solid rgba(255, 255, 255, 0.18);
+	}
+
+	.ap-avatar--fallback {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		background: linear-gradient(135deg, rgba(10, 132, 255, 0.32), rgba(94, 92, 230, 0.32));
+		color: #ffffff;
+		font-weight: 700;
+		font-size: 1rem;
+	}
+
+	.ap-provider-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.05rem 0.42rem;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.09);
+		color: rgba(245, 245, 247, 0.88);
+		font-size: 0.68rem;
+		font-weight: 600;
+	}
+
+	.ap-oauth-buttons {
+		width: 100%;
+		display: grid;
+		gap: 0.55rem;
+		margin-top: 0.25rem;
+	}
+
+	.ap-btn--google {
+		background: #ffffff;
+		color: #1f2937;
+		box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+	}
+
+	.ap-btn--google:hover:not(:disabled) {
+		background: #f3f4f6;
 	}
 
 	.ap-status-dot {

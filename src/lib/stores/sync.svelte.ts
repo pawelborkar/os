@@ -1,31 +1,29 @@
 import { studyStore } from '$lib/stores/study.svelte';
 import {
+	buildOAuthStartUrl,
+	clearLegacyGistStorage,
+	consumeAuthCallbackQuery,
 	fetchAuthSession,
 	getD1LastSyncAt,
 	getD1SyncSeq,
 	hasPendingD1Changes,
 	logoutD1Session,
 	markKvChanged,
+	readLegacyGitHubToken,
 	signInWithGitHubToken,
 	SyncAuthError,
 	syncWithD1,
+	type OAuthProvider,
+	type OAuthProvidersStatus,
 	type SyncUser
 } from '$lib/sync/d1Sync';
-import {
-	clearGitHubAuth,
-	completeGitHubOAuthCallback,
-	consumeOAuthToast,
-	getGitHubOAuthConfig,
-	loadGitHubAuth,
-	saveOAuthToast,
-	startGitHubOAuth
-} from '$lib/sync/githubGist';
 
 const DEBOUNCE_SYNC_MS = 1_500;
 const FOCUS_PULL_COOLDOWN_MS = 4_000;
 
 class SyncStore {
 	user = $state<SyncUser | null>(null);
+	providers = $state<OAuthProvidersStatus>({ google: false, github: false });
 	serverSeq = $state(0);
 	lastSyncedAt = $state<number | null>(null);
 	syncing = $state(false);
@@ -44,8 +42,8 @@ class SyncStore {
 		counts: { notes: number; cards: number; revlogs: number };
 	} | null> | null = null;
 
-	get oauthConfigured(): boolean {
-		return Boolean(getGitHubOAuthConfig().clientId);
+	get hasAnyOAuthProvider(): boolean {
+		return this.providers.google || this.providers.github;
 	}
 
 	private showToast(message: string, isError = false): void {
@@ -75,54 +73,26 @@ class SyncStore {
 
 		studyStore.onMutation(() => this.scheduleSync());
 
-		const pendingToast = consumeOAuthToast();
-		if (pendingToast) {
-			this.showToast(pendingToast, pendingToast.startsWith('GitHub sign-in error:'));
-		}
-
-		const callbackResult = await completeGitHubOAuthCallback();
-		if (callbackResult) {
-			const currentRelative = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-			if (callbackResult.status === 'success') {
-				this.user = callbackResult.user;
-				this.serverSeq = callbackResult.serverSeq;
-				this.lastSyncedAt = getD1LastSyncAt();
-				await studyStore.reload();
-				this.revision += 1;
-				this.emitRestoredEvent();
-
-				const msg = `Signed in as @${callbackResult.user.login} · Synced ${callbackResult.counts.notes} notes & ${callbackResult.counts.cards} FSRS cards.`;
-				this.statusMessage = msg;
-				if (callbackResult.returnTo !== currentRelative) {
-					saveOAuthToast(msg);
-					window.location.replace(callbackResult.returnTo);
-					return;
-				}
-				this.showToast(msg, false);
-				return;
-			}
-
-			const errMsg = `GitHub sign-in error: ${callbackResult.message}`;
-			this.statusMessage = callbackResult.message;
-			if (callbackResult.returnTo !== currentRelative) {
-				saveOAuthToast(errMsg);
-				window.location.replace(callbackResult.returnTo);
-				return;
-			}
-			this.showToast(callbackResult.message, true);
-			return;
+		const authNotice = consumeAuthCallbackQuery();
+		if (authNotice?.status === 'error') {
+			this.statusMessage = authNotice.message;
+			this.showToast(authNotice.message, true);
 		}
 
 		let session = await fetchAuthSession();
+		if (session.providers) {
+			this.providers = session.providers;
+		}
 
 		// Seamless upgrade for browsers that previously held a GitHub token in localStorage
 		if (!session.authenticated) {
-			const legacyToken = loadGitHubAuth().token;
+			const legacyToken = readLegacyGitHubToken();
 			if (legacyToken) {
 				try {
 					const upgraded = await signInWithGitHubToken(legacyToken);
-					clearGitHubAuth();
+					clearLegacyGistStorage();
 					session = {
+						...session,
 						authenticated: true,
 						user: upgraded.user,
 						syncSeq: upgraded.syncSeq
@@ -144,15 +114,34 @@ class SyncStore {
 		this.serverSeq = Math.max(localSeq, session.syncSeq);
 
 		const needsSync =
-			localSeq === 0 || session.syncSeq > localSeq || hasPendingD1Changes();
+			authNotice?.status === 'ok' ||
+			localSeq === 0 ||
+			session.syncSeq > localSeq ||
+			hasPendingD1Changes();
+
+		let syncCounts: { notes: number; cards: number; revlogs: number } | null = null;
 		if (needsSync && navigator.onLine !== false) {
 			this.lastFocusPullAt = Date.now();
-			await this.syncNow('merge', { quiet: true });
+			const res = await this.syncNow('merge', { quiet: true });
+			if (res) syncCounts = res.counts;
+		}
+
+		if (authNotice?.status === 'ok') {
+			const label = session.user.name || `@${session.user.login}`;
+			const providerLabel = authNotice.provider === 'google' ? 'Google' : 'GitHub';
+			const summary = syncCounts
+				? ` · Synced ${syncCounts.notes} notes & ${syncCounts.cards} FSRS cards.`
+				: '.';
+			const msg = `Signed in with ${providerLabel} as ${label}${summary}`;
+			this.statusMessage = msg;
+			this.showToast(msg, false);
 		}
 	}
 
-	startOAuth(clientIdOverride?: string): void {
-		startGitHubOAuth(clientIdOverride);
+	startOAuth(provider: OAuthProvider): void {
+		if (typeof window === 'undefined') return;
+		const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+		window.location.assign(buildOAuthStartUrl(provider, returnTo));
 	}
 
 	async connectWithToken(rawToken: string): Promise<void> {
@@ -165,7 +154,7 @@ class SyncStore {
 		this.statusMessage = 'Verifying GitHub account…';
 		try {
 			const res = await signInWithGitHubToken(trimmed);
-			clearGitHubAuth();
+			clearLegacyGistStorage();
 			this.user = res.user;
 			this.serverSeq = Math.max(getD1SyncSeq(), res.syncSeq);
 			this.statusMessage = `Signed in as @${res.user.login}. Syncing…`;
@@ -180,11 +169,15 @@ class SyncStore {
 	async ensureUserLoaded(): Promise<void> {
 		this.lastSyncedAt = getD1LastSyncAt();
 		this.serverSeq = getD1SyncSeq();
-		if (this.user) return;
 		const session = await fetchAuthSession();
+		if (session.providers) {
+			this.providers = session.providers;
+		}
 		if (session.authenticated && session.user) {
 			this.user = session.user;
 			this.serverSeq = Math.max(this.serverSeq, session.syncSeq);
+		} else {
+			this.user = null;
 		}
 	}
 
@@ -235,10 +228,11 @@ class SyncStore {
 
 		if (!this.user) {
 			const session = await fetchAuthSession();
+			if (session.providers) this.providers = session.providers;
 			if (session.authenticated && session.user) {
 				this.user = session.user;
 			} else {
-				if (!options.quiet) this.statusMessage = 'Sign in with GitHub first.';
+				if (!options.quiet) this.statusMessage = 'Sign in with Google or GitHub first.';
 				return null;
 			}
 		}
@@ -305,7 +299,7 @@ class SyncStore {
 			this.debounceTimer = null;
 		}
 		this.dirty = false;
-		clearGitHubAuth();
+		clearLegacyGistStorage();
 		await logoutD1Session();
 		this.user = null;
 		this.serverSeq = 0;
