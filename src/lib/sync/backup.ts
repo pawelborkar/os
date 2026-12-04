@@ -170,7 +170,7 @@ export async function mergeWorkspaceSnapshot(
 	};
 }
 
-function mergeLocalStorageKey(key: string, localVal: unknown, remoteVal: unknown): unknown {
+export function mergeLocalStorageKey(key: string, localVal: unknown, remoteVal: unknown): unknown {
 	if (!localVal || typeof localVal !== 'object') return remoteVal;
 	if (!remoteVal || typeof remoteVal !== 'object') return localVal;
 

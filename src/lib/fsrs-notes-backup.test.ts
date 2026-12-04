@@ -19,8 +19,10 @@ import {
 import {
 	buildAnkiTsvExport,
 	buildNotesMarkdownExport,
-	isValidSnapshot
+	isValidSnapshot,
+	mergeLocalStorageKey
 } from '$lib/sync/backup';
+import { resolveCardMerge, resolveNoteMerge } from '$lib/sync/d1Sync';
 import {
 	buildGitHubAuthorizeUrl,
 	getGistWebUrl,
@@ -278,5 +280,90 @@ describe('GitHub OAuth & Gist Sync Helpers', () => {
 			}
 		]);
 		expect(picked?.id).toBe('newer-sync');
+	});
+});
+
+describe('D1 Delta Sync & Tombstone Resolution', () => {
+	it('resolves note LWW updates and deletion tombstones accurately', () => {
+		const localNote = {
+			key: 'item:lp-gil',
+			scope: 'item' as const,
+			page: 'interview-questions',
+			markdown: 'Local draft',
+			tags: [],
+			createdAt: 1000,
+			updatedAt: 2000
+		};
+
+		// Newer remote update wins
+		expect(
+			resolveNoteMerge(localNote, undefined, {
+				key: 'item:lp-gil',
+				record: { ...localNote, markdown: 'Remote newer', updatedAt: 3000 },
+				updatedAt: 3000,
+				deletedAt: null
+			})
+		).toMatchObject({ action: 'put', record: { markdown: 'Remote newer' } });
+
+		// Newer remote tombstone deletes local note
+		expect(
+			resolveNoteMerge(localNote, undefined, {
+				key: 'item:lp-gil',
+				record: null,
+				updatedAt: 3500,
+				deletedAt: 3500
+			})
+		).toEqual({ action: 'delete', deletedAt: 3500 });
+
+		// Stale remote tombstone does not overwrite newer local edit
+		expect(
+			resolveNoteMerge(localNote, undefined, {
+				key: 'item:lp-gil',
+				record: null,
+				updatedAt: 1500,
+				deletedAt: 1500
+			})
+		).toEqual({ action: 'noop' });
+
+		// Local tombstone newer than incoming note blocks resurrection
+		expect(
+			resolveNoteMerge(undefined, 4000, {
+				key: 'item:lp-gil',
+				record: { ...localNote, updatedAt: 3000 },
+				updatedAt: 3000,
+				deletedAt: null
+			})
+		).toEqual({ action: 'noop' });
+	});
+
+	it('resolves card updates/tombstones and merges checklist maps cleanly', () => {
+		const card = createNewSrsCard({
+			key: 'lp-gil',
+			page: 'interview-questions',
+			category: 'python',
+			title: 'GIL',
+			front: 'Front',
+			back: 'Back'
+		});
+		card.updatedAt = 2000;
+
+		expect(
+			resolveCardMerge(card, undefined, {
+				key: 'lp-gil',
+				record: null,
+				updatedAt: 2500,
+				deletedAt: 2500
+			})
+		).toEqual({ action: 'delete', deletedAt: 2500 });
+
+		const mergedChecks = mergeLocalStorageKey(
+			'cr-roadmap-checks-v1',
+			{ 'lc:two-sum': true },
+			{ 'lc:valid-anagram': true }
+		);
+		expect(mergedChecks).toEqual({
+			'lc:two-sum': true,
+			'lc:valid-anagram': true
+		});
 	});
 });

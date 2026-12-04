@@ -4,6 +4,7 @@ import {
 	mergeWorkspaceSnapshot,
 	type WorkspaceSnapshot
 } from './backup';
+import { syncWithD1, type SyncUser } from './d1Sync';
 
 const TOKEN_STORAGE_KEY = 'os_github_token_v1';
 const GIST_ID_STORAGE_KEY = 'os_github_gist_id_v1';
@@ -41,8 +42,8 @@ export interface StoredOAuthState {
 export type OAuthCallbackResult =
 	| {
 			status: 'success';
-			user: GitHubUser;
-			gistId: string;
+			user: SyncUser;
+			serverSeq: number;
 			counts: { notes: number; cards: number; revlogs: number };
 			returnTo: string;
 	  }
@@ -223,22 +224,28 @@ export function consumeOAuthToast(): string | null {
 	}
 }
 
-async function exchangeOAuthCode(code: string, redirectUri: string, endpoint: string): Promise<string> {
+async function exchangeOAuthCode(
+	code: string,
+	redirectUri: string,
+	endpoint: string
+): Promise<{ user: SyncUser; syncSeq: number }> {
 	const res = await fetch(endpoint, {
 		method: 'POST',
+		credentials: 'include',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ code, redirect_uri: redirectUri })
 	});
 
 	const data = (await res.json().catch(() => ({}))) as {
-		access_token?: string;
+		user?: SyncUser;
+		syncSeq?: number;
 		error?: string;
 		error_description?: string;
 	};
-	if (!res.ok || data.error || !data.access_token) {
+	if (!res.ok || data.error || !data.user) {
 		throw new Error(data.error_description || data.error || `OAuth exchange failed (${res.status}).`);
 	}
-	return data.access_token;
+	return { user: data.user, syncSeq: Number(data.syncSeq ?? 0) };
 }
 
 export async function completeGitHubOAuthCallback(): Promise<OAuthCallbackResult | null> {
@@ -286,18 +293,15 @@ export async function completeGitHubOAuthCallback(): Promise<OAuthCallbackResult
 	try {
 		const { endpoint } = getGitHubOAuthConfig();
 		const redirectUri = `${window.location.origin}/`;
-		const accessToken = await exchangeOAuthCode(code, redirectUri, endpoint);
-		const user = await verifyGitHubUser(accessToken);
-		saveGitHubToken(accessToken);
+		const { user } = await exchangeOAuthCode(code, redirectUri, endpoint);
+		clearGitHubAuth();
 
-		const syncRes = await syncWithGitHubGist(accessToken, loadGitHubAuth().gistId, {
-			mode: 'merge'
-		});
+		const syncRes = await syncWithD1({ mode: 'merge' });
 
 		return {
 			status: 'success',
 			user,
-			gistId: syncRes.gistId,
+			serverSeq: syncRes.serverSeq,
 			counts: syncRes.counts,
 			returnTo: stateCheck.returnTo
 		};
