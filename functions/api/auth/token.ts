@@ -8,9 +8,10 @@ import {
 	getSessionSecret,
 	jsonResponse,
 	upsertGitHubUserAndSession
-} from '../../_lib/session.js';
+} from '../../_lib/session';
+import type { CfContext } from '../../_lib/types';
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env }: CfContext): Promise<Response> {
 	if (!env.DB || !getSessionSecret(env)) {
 		return jsonResponse(
 			{ error: 'Server missing D1 database binding (DB) or session secret.' },
@@ -19,7 +20,7 @@ export async function onRequestPost({ request, env }) {
 	}
 
 	try {
-		const payload = await request.json();
+		const payload = (await request.json()) as { token?: unknown };
 		const token = typeof payload?.token === 'string' ? payload.token.trim() : '';
 		if (!token) {
 			return jsonResponse({ error: 'Missing GitHub token.' }, 400);
@@ -41,12 +42,22 @@ export async function onRequestPost({ request, env }) {
 			return jsonResponse({ error: `GitHub API error (${userRes.status}).` }, 502);
 		}
 
-		const ghUser = await userRes.json();
+		const ghUser = (await userRes.json()) as {
+			id?: number | string;
+			login?: string;
+			name?: string | null;
+			avatar_url?: string;
+		};
 		if (!ghUser?.id || !ghUser?.login) {
 			return jsonResponse({ error: 'Invalid GitHub user response.' }, 502);
 		}
 
-		const sessionResult = await upsertGitHubUserAndSession(request, env, ghUser);
+		const sessionResult = await upsertGitHubUserAndSession(request, env, {
+			id: ghUser.id,
+			login: ghUser.login,
+			name: ghUser.name ?? null,
+			avatar_url: ghUser.avatar_url ?? ''
+		});
 		return jsonResponse(
 			{
 				user: sessionResult.user,
