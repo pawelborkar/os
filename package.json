@@ -14,7 +14,9 @@
     "test:e2e": "playwright test",
     "test:all": "bun run check && bun run test && bun run build && bun run test:e2e",
     "deploy:cf": "bun run check && bun run test && bun run build && wrangler pages deploy build",
-    "cf:dev": "bun run build && wrangler pages dev build"
+    "cf:dev": "bun run build && wrangler pages dev build",
+    "db:backup": "mkdir -p backups && bunx wrangler d1 export os-pawel-sync --remote -y --output=backups/os-pawel-sync-$(date +%Y%m%d-%H%M%S).sql",
+    "db:migrate:remote": "bun run db:backup && bunx wrangler d1 migrations apply os-pawel-sync --remote"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
