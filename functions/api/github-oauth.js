@@ -1,21 +1,12 @@
 /**
- * Cloudflare Pages Function for GitHub OAuth code -> access_token exchange.
- * Deployed automatically alongside the static build at POST /api/github-oauth.
- *
- * Configure in Cloudflare Pages (or `.dev.vars` for local `wrangler pages dev`):
- *   - GITHUB_CLIENT_ID (env var)
- *   - GITHUB_CLIENT_SECRET (secret: `wrangler pages secret put GITHUB_CLIENT_SECRET`)
+ * Cloudflare Pages Function for GitHub OAuth code -> D1 user upsert & HttpOnly session cookie.
+ * Route: POST /api/github-oauth
  */
-
-function jsonResponse(body, status = 200) {
-	return new Response(JSON.stringify(body), {
-		status,
-		headers: {
-			'Content-Type': 'application/json;charset=utf-8',
-			'Cache-Control': 'no-store'
-		}
-	});
-}
+import {
+	getSessionSecret,
+	jsonResponse,
+	upsertGitHubUserAndSession
+} from '../_lib/session.js';
 
 export async function onRequestPost(context) {
 	const { request, env } = context;
@@ -25,6 +16,12 @@ export async function onRequestPost(context) {
 	if (!clientId || !clientSecret) {
 		return jsonResponse(
 			{ error: 'Server missing GITHUB_CLIENT_ID or GITHUB_CLIENT_SECRET.' },
+			500
+		);
+	}
+	if (!env.DB || !getSessionSecret(env)) {
+		return jsonResponse(
+			{ error: 'Server missing D1 database binding (DB) or session secret.' },
 			500
 		);
 	}
@@ -68,11 +65,34 @@ export async function onRequestPost(context) {
 			);
 		}
 
-		return jsonResponse({
-			access_token: data.access_token,
-			token_type: data.token_type,
-			scope: data.scope
+		const userRes = await fetch('https://api.github.com/user', {
+			headers: {
+				Accept: 'application/vnd.github+json',
+				Authorization: `Bearer ${data.access_token}`,
+				'X-GitHub-Api-Version': '2022-11-28',
+				'User-Agent': 'os-pawel-in-oauth'
+			}
 		});
+
+		if (!userRes.ok) {
+			return jsonResponse({ error: 'Failed to load GitHub profile.' }, 502);
+		}
+
+		const ghUser = await userRes.json();
+		if (!ghUser?.id || !ghUser?.login) {
+			return jsonResponse({ error: 'Invalid GitHub user profile response.' }, 502);
+		}
+
+		const sessionResult = await upsertGitHubUserAndSession(request, env, ghUser);
+
+		return jsonResponse(
+			{
+				user: sessionResult.user,
+				syncSeq: sessionResult.syncSeq
+			},
+			200,
+			{ 'Set-Cookie': sessionResult.cookieHeader }
+		);
 	} catch (err) {
 		return jsonResponse(
 			{ error: err instanceof Error ? err.message : 'OAuth exchange failed.' },
