@@ -1,13 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
 	applyCardReview,
+	computeReviewStats,
 	createNewSrsCard,
+	getCardStatusInfo,
+	inferCodeLanguage,
 	isCardDue,
 	isCardLeech,
 	previewCardRatings,
 	Rating,
-	sortDueCards
+	sortDueCards,
+	sortStudyAheadCards
 } from '$lib/srs/fsrs';
+import { CURATED_PACKS } from '$lib/srs/packs';
 import { studyStore } from '$lib/stores/study.svelte';
 import { deserializeFsrsCard, serializeFsrsCard } from '$lib/db/dexie';
 import {
@@ -22,15 +27,20 @@ import {
 	isValidSnapshot,
 	mergeLocalStorageKey
 } from '$lib/sync/backup';
-import { resolveCardMerge, resolveNoteMerge } from '$lib/sync/d1Sync';
 import {
-	buildGitHubAuthorizeUrl,
-	getGistWebUrl,
-	pickLatestSyncGist,
-	stripOAuthParamsFromUrl,
-	validateOAuthState
-} from '$lib/sync/githubGist';
-import { highlightCode, highlightMarkdownSource } from '$lib/markdown/highlight';
+	buildOAuthStartUrl,
+	parseAuthCallbackUrl,
+	resolveCardMerge,
+	resolveNoteMerge
+} from '$lib/sync/d1Sync';
+import {
+	detectCodeLanguage,
+	detectNoteLanguage,
+	highlightCode,
+	highlightMarkdownSource,
+	highlightNoteSource
+} from '$lib/markdown/highlight';
+import { renderNotePreview } from '$lib/markdown/render';
 
 describe('FSRS Spaced Repetition Engine', () => {
 	const baseInput = {
@@ -108,6 +118,54 @@ describe('FSRS Spaced Repetition Engine', () => {
 		await studyStore.undoReview(susp!.undoEntry);
 		expect(studyStore.cardsByKey.get('undo-test-1')?.suspended).toBe(false);
 		expect(studyStore.isDue('undo-test-1')).toBe(true);
+	});
+
+	it('computes review stats, 7-day forecast, study-ahead sorting, and pack enrollment', async () => {
+		const now = new Date('2026-12-04T12:00:00Z');
+		const tomorrow = new Date('2026-12-05T12:00:00Z');
+		const c1 = createNewSrsCard({ ...baseInput, key: 'stats-1' }, now);
+		const c2Base = createNewSrsCard({ ...baseInput, key: 'stats-2', category: 'database' }, now);
+		const { updatedCard: c2, revlog: r2 } = applyCardReview(c2Base, Rating.Good, now);
+		c2.card.due = tomorrow.toISOString();
+		c2.card.stability = 25;
+
+		const stats = computeReviewStats([c1, c2], [{ ...r2, reviewAt: now.getTime() }], now);
+		expect(stats.total).toBe(2);
+		expect(stats.dueNow).toBe(1);
+		expect(stats.masteredCount).toBe(1);
+		expect(stats.reviewedToday).toBe(1);
+		expect(stats.streakDays).toBe(1);
+		expect(stats.retention30dPct).toBe(100);
+		expect(stats.forecast).toHaveLength(7);
+		expect(stats.forecast[0].count).toBe(1);
+		expect(stats.forecast[1].count).toBe(1);
+
+		expect(getCardStatusInfo(c1, now).kind).toBe('new');
+		expect(getCardStatusInfo(c2, now).kind).toBe('scheduled');
+		expect(sortStudyAheadCards([c1, c2], now).map((c) => c.key)).toEqual(['stats-2']);
+		expect(inferCodeLanguage('python')).toBe('python');
+		expect(inferCodeLanguage('PostgreSQL & Redis')).toBe('sql');
+
+		expect(CURATED_PACKS.length).toBeGreaterThanOrEqual(8);
+		for (const pack of CURATED_PACKS) {
+			expect(pack.candidates.length).toBeGreaterThan(0);
+			const keys = pack.candidates.map((c) => c.key);
+			expect(new Set(keys).size).toBe(keys.length);
+		}
+
+		const packRes = await studyStore.enrollPack(
+			[
+				{ ...baseInput, key: 'pack-a' },
+				{ ...baseInput, key: 'pack-b' }
+			],
+			10
+		);
+		expect(packRes).toEqual({ added: 2, total: 2 });
+		const manyAdded = await studyStore.enrollMany([
+			{ ...baseInput, key: 'pack-b' },
+			{ ...baseInput, key: 'pack-c' }
+		]);
+		expect(manyAdded).toBe(1);
 	});
 });
 
@@ -193,93 +251,109 @@ describe('Backup, Markdown & Anki TSV Exports', () => {
 		expect(escaped).not.toContain('<img');
 		expect(escaped).toContain('&lt;<span class="hljs-name">img</span>');
 	});
+
+	it('auto-detects and highlights unlabeled code blocks and raw code notes without false positives on prose', () => {
+		// Unlabeled fenced code block in highlightCode + highlightMarkdownSource
+		const autoSql = highlightCode('SELECT id, email FROM users WHERE active = true;');
+		expect(autoSql.language).toBe('sql');
+		expect(autoSql.autoDetected).toBe(true);
+		expect(autoSql.html).toContain('hljs-keyword');
+
+		const explicitPlain = highlightCode('SELECT id FROM users', 'plaintext');
+		expect(explicitPlain.language).toBe('plaintext');
+		expect(explicitPlain.autoDetected).toBe(false);
+
+		const mdUnlabeledFence = highlightMarkdownSource('# Query\n\n```\ndef solve(n):\n    return n * 2\n```');
+		expect(mdUnlabeledFence).toContain('hljs-section');
+		expect(mdUnlabeledFence).toContain('hljs-keyword');
+
+		// Prose and Markdown notes must remain Markdown (no false code positives)
+		expect(detectNoteLanguage('Remember to check edge cases: empty array, negative numbers.').language).toBe(
+			'markdown'
+		);
+		expect(detectNoteLanguage('Use asyncio for I/O, multiprocessing for CPU.').language).toBe('markdown');
+		expect(
+			detectNoteLanguage('# Two Sum\n- Use a **hash map** for `O(n)` lookup.\n- Watch duplicates.').language
+		).toBe('markdown');
+
+		// Raw pasted code in NoteEditor is auto-detected accurately
+		expect(detectNoteLanguage('def two_sum(nums: list[int], target: int) -> list[int]:\n    return []').language).toBe(
+			'python'
+		);
+		expect(detectNoteLanguage('interface User {\n  id: string;\n  role: "admin" | "user";\n}').language).toBe(
+			'typescript'
+		);
+		expect(detectNoteLanguage('const x = 1;\nconsole.log(x);').language).toBe('javascript');
+		expect(detectNoteLanguage('{"model": "gpt-4o", "stream": true}').language).toBe('json');
+		expect(detectNoteLanguage('#!/usr/bin/env bash\nset -euo pipefail\ncurl -s https://example.com | jq .').language).toBe(
+			'bash'
+		);
+		expect(detectNoteLanguage('package main\nimport "fmt"\nfunc main() {\n\tfmt.Println("hi")\n}').language).toBe(
+			'go'
+		);
+		expect(detectNoteLanguage('fn main() {\n    let mut v = vec![1, 2, 3];\n    println!("{:?}", v);\n}').language).toBe(
+			'rust'
+		);
+		expect(detectNoteLanguage('services:\n  api:\n    image: node:22-alpine\n    ports:\n      - "3000:3000"').language).toBe(
+			'yaml'
+		);
+
+		// Whole-note highlightNoteSource preserves exact 1:1 character correspondence
+		const rawPy = 'def solve(n: int) -> int:\n    return n\n';
+		const highlightedNote = highlightNoteSource(rawPy, 'auto');
+		expect(highlightedNote.language).toBe('python');
+		expect(highlightedNote.autoDetected).toBe(true);
+		expect(highlightedNote.html).toContain('hljs-keyword');
+		expect(highlightedNote.html.endsWith('\n ')).toBe(true);
+		expect(
+			highlightedNote.html
+				.slice(0, -1)
+				.replace(/<[^>]+>/g, '')
+				.replace(/&gt;/g, '>')
+				.replace(/&lt;/g, '<')
+				.replace(/&amp;/g, '&')
+		).toBe(rawPy);
+
+		// Preview rendering for auto-detected code and unlabeled code blocks
+		expect(renderNotePreview('SELECT id FROM users;', 'sql')).toContain('language-sql');
+		expect(detectCodeLanguage('query GetUser($id: ID!) {\n  user(id: $id) {\n    id\n  }\n}')).toBe(
+			'graphql'
+		);
+	});
 });
 
-describe('GitHub OAuth & Gist Sync Helpers', () => {
-	it('builds authorize URL with gist scope and cleans OAuth callback params', () => {
-		const authUrl = new URL(
-			buildGitHubAuthorizeUrl({
-				clientId: 'Iv1.testclient',
-				state: 'abc-123',
-				redirectUri: 'https://os.pawel.in/'
-			})
+describe('OAuth URL & Callback Query Helpers', () => {
+	it('builds safe OAuth start URLs for Google and GitHub', () => {
+		expect(buildOAuthStartUrl('google', '/interview-questions.html#dp')).toBe(
+			'/api/auth/google?returnTo=%2Finterview-questions.html%23dp'
 		);
-		expect(authUrl.origin + authUrl.pathname).toBe('https://github.com/login/oauth/authorize');
-		expect(authUrl.searchParams.get('client_id')).toBe('Iv1.testclient');
-		expect(authUrl.searchParams.get('scope')).toBe('gist');
-		expect(authUrl.searchParams.get('state')).toBe('abc-123');
-		expect(authUrl.searchParams.get('redirect_uri')).toBe('https://os.pawel.in/');
-
-		const cleaned = stripOAuthParamsFromUrl(
-			'https://os.pawel.in/?code=gh_code&state=abc-123&tab=python#notes'
+		expect(buildOAuthStartUrl('github', 'https://evil.example/')).toBe(
+			'/api/auth/github?returnTo=%2F'
 		);
-		expect(cleaned).toBe('/?tab=python#notes');
-		expect(getGistWebUrl('gist-42')).toBe('https://gist.github.com/gist-42');
+		expect(buildOAuthStartUrl('google', '//evil.example/path')).toBe(
+			'/api/auth/google?returnTo=%2F'
+		);
 	});
 
-	it('validates stored OAuth state, expiry, and safe returnTo paths', () => {
-		const now = 1_700_000_000_000;
-		const validStored = JSON.stringify({
-			state: 'nonce-1',
-			returnTo: '/interview-questions.html#dp',
-			createdAt: now - 5_000
+	it('parses auth_ok and auth_error callback query params and preserves other params', () => {
+		expect(
+			parseAuthCallbackUrl('https://prepin.pawel.in/interview-questions?tab=python&auth_ok=google#dp')
+		).toEqual({
+			notice: { status: 'ok', provider: 'google' },
+			cleanedRelativeUrl: '/interview-questions?tab=python#dp'
 		});
 
-		expect(validateOAuthState(validStored, 'nonce-1', now)).toEqual({
-			valid: true,
-			returnTo: '/interview-questions.html#dp'
-		});
-		expect(validateOAuthState(validStored, 'wrong-nonce', now)).toMatchObject({
-			valid: false
-		});
-		expect(validateOAuthState(validStored, 'nonce-1', now + 15 * 60 * 1000)).toMatchObject({
-			valid: false
-		});
-		expect(validateOAuthState(null, 'nonce-1', now)).toMatchObject({
-			valid: false,
-			returnTo: '/'
+		expect(
+			parseAuthCallbackUrl('https://prepin.pawel.in/?auth_error=Sign-in+cancelled')
+		).toEqual({
+			notice: { status: 'error', message: 'Sign-in cancelled' },
+			cleanedRelativeUrl: '/'
 		});
 
-		const unsafeRedirect = JSON.stringify({
-			state: 'nonce-2',
-			returnTo: 'https://evil.example/',
-			createdAt: now - 1_000
+		expect(parseAuthCallbackUrl('https://prepin.pawel.in/backend?week=2')).toEqual({
+			notice: null,
+			cleanedRelativeUrl: '/backend?week=2'
 		});
-		expect(validateOAuthState(unsafeRedirect, 'nonce-2', now)).toEqual({
-			valid: true,
-			returnTo: '/'
-		});
-
-		const protocolRelativeRedirect = JSON.stringify({
-			state: 'nonce-3',
-			returnTo: '//evil.example/path',
-			createdAt: now - 1_000
-		});
-		expect(validateOAuthState(protocolRelativeRedirect, 'nonce-3', now)).toEqual({
-			valid: true,
-			returnTo: '/'
-		});
-	});
-
-	it('picks the most recently updated matching sync gist when duplicates exist', () => {
-		const picked = pickLatestSyncGist([
-			{
-				id: 'other-gist',
-				files: { 'notes.txt': {} },
-				updated_at: '2026-12-04T01:00:00Z'
-			},
-			{
-				id: 'older-sync',
-				files: { 'os-pawel-study-sync.json': {} },
-				updated_at: '2026-12-01T10:00:00Z'
-			},
-			{
-				id: 'newer-sync',
-				files: { 'os-pawel-study-sync.json': {} },
-				updated_at: '2026-12-03T18:00:00Z'
-			}
-		]);
-		expect(picked?.id).toBe('newer-sync');
 	});
 });
 
