@@ -1,6 +1,13 @@
-import { getStudyDB, type NoteRecord, type NoteScope, type SrsCardRecord } from '$lib/db/dexie';
+import {
+	getStudyDB,
+	type NoteRecord,
+	type NoteScope,
+	type SrsCardRecord,
+	type SrsRevlogRecord
+} from '$lib/db/dexie';
 import {
 	applyCardReview,
+	computeReviewStats,
 	createNewSrsCard,
 	isCardDue,
 	sortDueCards,
@@ -50,6 +57,7 @@ function clonePlainCard(record: SrsCardRecord): SrsCardRecord {
 class StudyStore {
 	notesByKey = $state<Map<string, NoteRecord>>(new Map());
 	cardsByKey = $state<Map<string, SrsCardRecord>>(new Map());
+	revlogs = $state<SrsRevlogRecord[]>([]);
 	loaded = $state(false);
 	newCardCap = $state(10);
 	private loadPromise: Promise<void> | null = null;
@@ -76,6 +84,8 @@ class StudyStore {
 	});
 
 	dueCount = $derived(this.dueCards.length);
+	enrolledCount = $derived(this.cardsByKey.size);
+	reviewStats = $derived(computeReviewStats([...this.cardsByKey.values()], this.revlogs));
 	noteCount = $derived(
 		[...this.notesByKey.values()].filter((n) => n.markdown.trim().length > 0).length
 	);
@@ -93,9 +103,14 @@ class StudyStore {
 			this.loaded = true;
 			return;
 		}
-		const [notes, cards] = await Promise.all([db.notes.toArray(), db.cards.toArray()]);
+		const [notes, cards, revlogs] = await Promise.all([
+			db.notes.toArray(),
+			db.cards.toArray(),
+			db.revlogs.toArray()
+		]);
 		this.notesByKey = new Map(notes.map((n) => [n.key, n]));
 		this.cardsByKey = new Map(cards.map((c) => [c.key, c]));
+		this.revlogs = revlogs;
 		this.loaded = true;
 	}
 
@@ -230,6 +245,18 @@ class StudyStore {
 		return records.length;
 	}
 
+	async enrollMany(candidates: CardSeedInput[]): Promise<number> {
+		return this.enrollBatch(candidates, candidates.length);
+	}
+
+	async enrollPack(
+		candidates: CardSeedInput[],
+		limit = candidates.length
+	): Promise<{ added: number; total: number }> {
+		const added = await this.enrollBatch(candidates, limit);
+		return { added, total: candidates.length };
+	}
+
 	async reviewCard(key: string, grade: Grade): Promise<SrsCardRecord | null> {
 		const res = await this.reviewCardWithUndo(key, grade);
 		return res?.updatedCard ?? null;
@@ -260,6 +287,7 @@ class StudyStore {
 		}
 		markCardChanged(key);
 		markRevlogAdded(`${revlog.key}:${revlog.reviewAt}`);
+		this.revlogs = [...this.revlogs, { ...revlog, ...(revlogId !== undefined ? { id: revlogId } : {}) }];
 		this.notifyMutation();
 		return {
 			updatedCard: plainUpdated,
@@ -313,6 +341,11 @@ class StudyStore {
 			});
 		}
 		markCardChanged(plainPrev.key);
+		if (entry.revlogId !== undefined) {
+			this.revlogs = this.revlogs.filter((r) => r.id !== entry.revlogId);
+		} else if (entry.kind === 'review' && this.revlogs.length > 0) {
+			this.revlogs = this.revlogs.slice(0, -1);
+		}
 		this.notifyMutation();
 	}
 }
