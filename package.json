@@ -9,17 +9,22 @@
     "preview": "vite preview",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
+    "test:unit": "vitest run src tests/unit",
+    "test:integration": "vitest run tests/integration",
+    "test:e2e": "playwright test",
+    "test:all": "bun run check && bun run test && bun run build && bun run test:e2e",
     "deploy:cf": "bun run check && bun run test && bun run build && wrangler pages deploy build",
     "cf:dev": "bun run build && wrangler pages dev build"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.50.0",
     "@sveltejs/vite-plugin-svelte": "^6.2.0",
     "@types/dompurify": "^3.0.5",
     "svelte": "^5.45.0",
     "svelte-check": "^4.3.0",
-    "typescript": "^5.9.0",
+    "typescript": "^6.0.0",
     "vitest": "^4.0.0",
     "wrangler": "^4.170.0"
   },
@@ -27,7 +32,9 @@
     "dexie": "^4.2.0",
     "dompurify": "^3.2.6",
     "highlight.js": "^11.12.0",
+    "jose": "^6.2.19",
     "marked": "^16.3.0",
+    "oauth4webapi": "^3.8.9",
     "ts-fsrs": "^5.2.3"
   }
 }
